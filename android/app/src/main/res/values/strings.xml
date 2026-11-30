@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NurtureRhythm</string>
+    <string name="title_activity_main">NurtureRhythm</string>
+    <string name="package_name">com.nurturerhythm.app</string>
+    <string name="custom_url_scheme">com.nurturerhythm.app</string>
+</resources>

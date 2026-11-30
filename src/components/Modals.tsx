@@ -1,0 +1,433 @@
+import { useState } from 'react';
+import { minsToTimeInput, timeInputToMins } from '../engine/scheduleEngine';
+import type {
+  AppMode,
+  BabyProfile,
+  FeedingPlan,
+  FeedingStyle,
+  LogEventType,
+  PostBirthState,
+  PregnancyState
+} from '../types';
+
+interface ProfileModalProps {
+  mode: AppMode;
+  pregnancy: PregnancyState;
+  postbirth: PostBirthState;
+  onClose: () => void;
+  onSavePregnancy: (data: { babyNickname: string; currentWeek: number; feedingPlan: FeedingPlan }) => void;
+  onSavePostBirth: (baby: BabyProfile, nowMins: number) => void;
+}
+
+export function ProfileModal({
+  mode,
+  pregnancy,
+  postbirth,
+  onClose,
+  onSavePregnancy,
+  onSavePostBirth
+}: ProfileModalProps) {
+  // Pregnancy fields
+  const [nick, setNick] = useState(pregnancy.babyNickname);
+  const [week, setWeek] = useState(pregnancy.currentWeek);
+  const [feedPlan, setFeedPlan] = useState<FeedingPlan>(pregnancy.feedingPlan);
+
+  // Post-Birth fields
+  const [name, setName] = useState(postbirth.baby.name);
+  const [months, setMonths] = useState(postbirth.baby.months);
+  const [weeks, setWeeks] = useState(postbirth.baby.weeks);
+  const [preemie, setPreemie] = useState(postbirth.baby.preemieWeeks);
+  const [wake, setWake] = useState(minsToTimeInput(postbirth.baby.wakeTimeMins));
+  const [nowTime, setNowTime] = useState(minsToTimeInput(postbirth.nowMins));
+  const [feedingType, setFeedingType] = useState<FeedingStyle>(postbirth.baby.feedingType);
+  const [startedSolids, setStartedSolids] = useState(postbirth.baby.startedSolids);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (mode === 'pregnancy') {
+      onSavePregnancy({
+        babyNickname: nick.trim() || 'Baby',
+        currentWeek: Math.max(4, Math.min(41, week || 24)),
+        feedingPlan: feedPlan
+      });
+    } else {
+      onSavePostBirth(
+        {
+          name: name.trim() || 'Baby',
+          months: Math.max(0, Math.min(24, months || 0)),
+          weeks: Math.max(0, Math.min(3, weeks || 0)),
+          preemieWeeks: Math.max(0, Math.min(16, preemie || 0)),
+          wakeTimeMins: timeInputToMins(wake),
+          feedingType,
+          startedSolids
+        },
+        timeInputToMins(nowTime)
+      );
+    }
+    onClose();
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal-panel stack-md">
+        <div className="row-between">
+          <h2 className="card-title">
+            {mode === 'pregnancy' ? 'Pregnancy Profile (Free 3-Trimester Plan)' : 'Post-Birth Baby Profile'}
+          </h2>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+
+        <form className="stack-md" onSubmit={handleSubmit}>
+          {mode === 'pregnancy' ? (
+            <>
+              <div className="field">
+                <label htmlFor="prof-nick">Baby Nickname / Name</label>
+                <input id="prof-nick" className="input" value={nick} onChange={e => setNick(e.target.value)} required />
+              </div>
+              <div className="grid-2">
+                <div className="field">
+                  <label htmlFor="prof-wk">Gestational Week (4–41)</label>
+                  <input
+                    id="prof-wk"
+                    className="input tabular"
+                    type="number"
+                    min={4}
+                    max={41}
+                    value={week}
+                    onChange={e => setWeek(parseInt(e.target.value, 10) || 4)}
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="prof-fp">Feeding Plan</label>
+                  <select
+                    id="prof-fp"
+                    className="select"
+                    value={feedPlan}
+                    onChange={e => setFeedPlan(e.target.value as FeedingPlan)}
+                  >
+                    <option value="breast">Breastfeeding</option>
+                    <option value="formula">Formula</option>
+                    <option value="combo">Combo / Flexible</option>
+                    <option value="undecided">Still deciding</option>
+                  </select>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="field">
+                <label htmlFor="pb-name">Baby's Name</label>
+                <input id="pb-name" className="input" value={name} onChange={e => setName(e.target.value)} required />
+              </div>
+              <div className="grid-3">
+                <div className="field">
+                  <label htmlFor="pb-mo">Months (0–24)</label>
+                  <input
+                    id="pb-mo"
+                    className="input tabular"
+                    type="number"
+                    min={0}
+                    max={24}
+                    value={months}
+                    onChange={e => setMonths(parseInt(e.target.value, 10) || 0)}
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="pb-wk">Extra Weeks</label>
+                  <input
+                    id="pb-wk"
+                    className="input tabular"
+                    type="number"
+                    min={0}
+                    max={3}
+                    value={weeks}
+                    onChange={e => setWeeks(parseInt(e.target.value, 10) || 0)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="pb-pre">Preemie Wks</label>
+                  <input
+                    id="pb-pre"
+                    className="input tabular"
+                    type="number"
+                    min={0}
+                    max={16}
+                    value={preemie}
+                    onChange={e => setPreemie(parseInt(e.target.value, 10) || 0)}
+                  />
+                </div>
+              </div>
+              <div className="grid-2">
+                <div className="field">
+                  <label htmlFor="pb-wake">Morning Wake</label>
+                  <input id="pb-wake" className="input tabular" type="time" value={wake} onChange={e => setWake(e.target.value)} required />
+                </div>
+                <div className="field">
+                  <label htmlFor="pb-now">Reference Clock</label>
+                  <input id="pb-now" className="input tabular" type="time" value={nowTime} onChange={e => setNowTime(e.target.value)} required />
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="pb-feed">Feeding Style</label>
+                <select
+                  id="pb-feed"
+                  className="select"
+                  value={feedingType}
+                  onChange={e => setFeedingType(e.target.value as FeedingStyle)}
+                >
+                  <option value="breast">Breastfed</option>
+                  <option value="formula">Formula</option>
+                  <option value="combo">Combination</option>
+                </select>
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={startedSolids}
+                  onChange={e => setStartedSolids(e.target.checked)}
+                  style={{ accentColor: 'var(--primary)' }}
+                />
+                <span>Started solid foods (recommended around 6 months+)</span>
+              </label>
+            </>
+          )}
+
+          <div className="row-wrap" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" className="btn" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+interface ActionModalProps {
+  mode: AppMode;
+  selectedTrimester: 1 | 2 | 3;
+  currentWeek: number;
+  nowMins: number;
+  defaultLogType: LogEventType;
+  onClose: () => void;
+  onAddTask: (trimester: 1 | 2 | 3, timing: string, title: string) => void;
+  onAddLog: (type: LogEventType, startMins: number, endMins: number, detail: string) => void;
+}
+
+export function ActionModal({
+  mode,
+  selectedTrimester,
+  currentWeek,
+  nowMins,
+  defaultLogType,
+  onClose,
+  onAddTask,
+  onAddLog
+}: ActionModalProps) {
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskTri, setTaskTri] = useState<1 | 2 | 3>(selectedTrimester);
+  const [taskTiming, setTaskTiming] = useState(`Wk ${currentWeek}+`);
+
+  const [logType, setLogType] = useState<LogEventType>(defaultLogType);
+  const [startTime, setStartTime] = useState(
+    minsToTimeInput(defaultLogType === 'nap' ? Math.max(0, nowMins - 45) : nowMins)
+  );
+  const [endTime, setEndTime] = useState(minsToTimeInput(nowMins));
+  const [detail, setDetail] = useState('');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (mode === 'pregnancy') {
+      if (taskTitle.trim()) onAddTask(taskTri, taskTiming.trim() || `Wk ${currentWeek}+`, taskTitle.trim());
+    } else {
+      const s = timeInputToMins(startTime);
+      let en = s;
+      if (logType === 'nap') {
+        en = timeInputToMins(endTime);
+        if (en <= s) en = s + 30;
+      } else if (logType === 'feed' || logType === 'solids') {
+        en = s + 20;
+      }
+      const note =
+        detail.trim() ||
+        (logType === 'nap'
+          ? 'Logged nap'
+          : logType === 'solids'
+            ? 'Solid meal'
+            : logType === 'wake'
+              ? 'Morning wake-up'
+              : 'Milk feed');
+      onAddLog(logType, s, en, note);
+    }
+    onClose();
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal-panel stack-md">
+        <div className="row-between">
+          <h2 className="card-title">
+            {mode === 'pregnancy' ? 'Add Custom Trimester Task' : 'Log Nap, Feed, Solids, or Wake'}
+          </h2>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+
+        <form className="stack-md" onSubmit={handleSubmit}>
+          {mode === 'pregnancy' ? (
+            <>
+              <div className="field">
+                <label htmlFor="task-title-in">Task or Milestone</label>
+                <input
+                  id="task-title-in"
+                  className="input"
+                  placeholder="e.g., Tour birth center or wash newborn sleep sacks"
+                  value={taskTitle}
+                  onChange={e => setTaskTitle(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="grid-2">
+                <div className="field">
+                  <label htmlFor="task-tri-in">Trimester</label>
+                  <select
+                    id="task-tri-in"
+                    className="select"
+                    value={taskTri}
+                    onChange={e => setTaskTri(parseInt(e.target.value, 10) as 1 | 2 | 3)}
+                  >
+                    <option value={1}>Trimester 1 (Wks 1–13)</option>
+                    <option value={2}>Trimester 2 (Wks 14–27)</option>
+                    <option value={3}>Trimester 3 (Wks 28–40)</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="task-time-in">Timing</label>
+                  <input
+                    id="task-time-in"
+                    className="input"
+                    value={taskTiming}
+                    onChange={e => setTaskTiming(e.target.value)}
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="field">
+                <label htmlFor="log-type-in">Event Type</label>
+                <select
+                  id="log-type-in"
+                  className="select"
+                  value={logType}
+                  onChange={e => setLogType(e.target.value as LogEventType)}
+                >
+                  <option value="nap">Nap</option>
+                  <option value="feed">Milk Feed</option>
+                  <option value="solids">Solid Meal</option>
+                  <option value="wake">Morning Wake-Up</option>
+                </select>
+              </div>
+              <div className="grid-2">
+                <div className="field">
+                  <label htmlFor="log-start-in">Start Time</label>
+                  <input
+                    id="log-start-in"
+                    className="input tabular"
+                    type="time"
+                    value={startTime}
+                    onChange={e => setStartTime(e.target.value)}
+                    required
+                  />
+                </div>
+                {logType === 'nap' && (
+                  <div className="field">
+                    <label htmlFor="log-end-in">End Time</label>
+                    <input
+                      id="log-end-in"
+                      className="input tabular"
+                      type="time"
+                      value={endTime}
+                      onChange={e => setEndTime(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="field">
+                <label htmlFor="log-note-in">Notes / Amount</label>
+                <input
+                  id="log-note-in"
+                  className="input"
+                  placeholder="e.g., 5 oz bottle, 18 min nursing, or crib nap"
+                  value={detail}
+                  onChange={e => setDetail(e.target.value)}
+                />
+              </div>
+            </>
+          )}
+
+          <div className="row-wrap" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" className="btn" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary">
+              {mode === 'pregnancy' ? 'Add to Roadmap' : 'Add to Schedule'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+interface SummaryModalProps {
+  title: string;
+  content: string;
+  onClose: () => void;
+}
+
+export function SummaryModal({ title, content, onClose }: SummaryModalProps) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal-panel stack-md" style={{ maxWidth: 560 }}>
+        <div className="row-between">
+          <h2 className="card-title">{title}</h2>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        <pre className="summary-pre">{content}</pre>
+        <div className="row-between">
+          <span style={{ color: 'var(--success)', fontSize: 12.5 }}>{copied ? 'Copied to clipboard!' : ''}</span>
+          <div className="row-wrap">
+            <button type="button" className="btn" onClick={onClose}>
+              Close
+            </button>
+            <button type="button" className="btn btn-primary" onClick={handleCopy}>
+              Copy Summary
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
