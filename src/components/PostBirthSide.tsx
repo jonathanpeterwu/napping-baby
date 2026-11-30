@@ -254,16 +254,21 @@ export function PostBirthSide({
             style={{ background: 'var(--sleep-soft)', borderColor: 'var(--sleep-border)' }}
           >
             <div className="row-between">
-              <span className="row-wrap" style={{ color: 'var(--sleep)', fontWeight: 600 }}>
+              <span className="row-wrap" style={{ color: 'var(--sleep)', fontWeight: 700 }}>
                 <span className="dot dot-sleep" />
                 {postbirth.activeNapPaused
-                  ? `Nap Timer Paused · ${postbirth.baby.name}`
-                  : `Nap in Progress · ${postbirth.baby.name}`}
+                  ? `Nap paused · ${postbirth.baby.name}`
+                  : `Sweet dreams, ${postbirth.baby.name}`}
               </span>
               <span className={`badge ${napPhase.badgeCls}`}>{napPhase.label}</span>
             </div>
             <div className="row-between" style={{ alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <img
+                  src="/illustrations/nap-moon.jpg"
+                  alt="Sleeping bunny on a cloud"
+                  className="nursery-art"
+                />
                 <SweetSpotRing
                   progress={elapsedNapSec / 5400}
                   centerTop={`${elapsedNapMins}m`}
@@ -284,7 +289,7 @@ export function PostBirthSide({
                   {postbirth.activeNapPaused ? 'Resume' : 'Pause'}
                 </button>
                 <button type="button" className="btn btn-primary" onClick={onStopAndSaveNapTimer}>
-                  End &amp; Save Nap
+                  Woke Up &amp; Save
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={onDiscardNapTimer}>
                   Discard
@@ -294,10 +299,10 @@ export function PostBirthSide({
           </section>
         )}
 
-        {/* Cues & Quick Diapers Bar */}
-        <div className="card card-pad row-between" style={{ padding: '12px 16px' }}>
+        {/* Warm Greeting + Cues & Quick Diapers Bar */}
+        <div className="card card-pad row-between" style={{ padding: '14px 18px' }}>
           <div className="row-wrap">
-            <strong style={{ fontSize: 12.5 }}>Cues:</strong>
+            <strong style={{ fontSize: 13 }}>How is {postbirth.baby.name} feeling?</strong>
             {CUE_MODES.map(c => (
               <button
                 key={c.id}

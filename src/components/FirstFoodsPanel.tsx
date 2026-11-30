@@ -40,15 +40,22 @@ export function FirstFoodsPanel({
     <div className="stack-md">
       {/* Progress & Top-9 Allergen Coverage Header */}
       <section className="card card-pad stack-md">
-        <div className="row-between">
-          <div>
-            <h2 className="card-title">First Foods &amp; Top-9 Allergen Tracker</h2>
-            <p className="muted">
-              AAP recommends starting solids around 6 months (iron-rich foods + early allergen introduction; no honey &lt;12m).
-            </p>
+        <div className="row-between" style={{ alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 220 }}>
+            <img
+              src="/illustrations/feeding-cozy.jpg"
+              alt="Watercolor ceramic baby bowl with avocado and berries"
+              className="nursery-art"
+            />
+            <div>
+              <h2 className="card-title">{baby.name}'s First Foods &amp; Allergens</h2>
+              <p className="muted">
+                Gentle iron-rich tastes &amp; early allergen introductions around 6 months (no honey under age 1).
+              </p>
+            </div>
           </div>
           <span className="badge badge-solids tabular">
-            {triedCount} / {FIRST_FOODS.length} starter foods
+            {triedCount} / {FIRST_FOODS.length} tried
           </span>
         </div>
 

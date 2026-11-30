@@ -1,91 +1,92 @@
-/* NurtureRhythm Design System — Warm Editorial Linen & Sage Palette */
+/* NurtureRhythm — Maternal & Baby Warm Nursery Design System */
 
 :root {
-  --bg: #f8f5f0;
+  --bg: #fdf8f3;
   --surface: #ffffff;
-  --surface-subtle: #f2ede5;
-  --border: #e5ddd1;
-  --border-strong: #d4c9b8;
-  --ink: #221f1c;
-  --ink-muted: #676058;
-  --ink-soft: #8d857b;
+  --surface-subtle: #f7efe6;
+  --border: #f0e4d7;
+  --border-strong: #e2d1bf;
+  --ink: #3a2e2a;
+  --ink-muted: #7a6a64;
+  --ink-soft: #a3928b;
 
-  --primary: #2a6a58;
-  --primary-hover: #215647;
+  --primary: #c97863;
+  --primary-hover: #b66550;
   --primary-ink: #ffffff;
-  --primary-soft: rgba(42, 106, 88, 0.11);
+  --primary-soft: #f9eae4;
 
-  --sleep: #356789;
-  --sleep-soft: rgba(53, 103, 137, 0.11);
-  --sleep-border: rgba(53, 103, 137, 0.32);
+  --sleep: #4e7396;
+  --sleep-soft: #e9f0f7;
+  --sleep-border: #cedde9;
 
-  --feed: #b46342;
-  --feed-soft: rgba(180, 99, 66, 0.11);
-  --feed-border: rgba(180, 99, 66, 0.32);
+  --feed: #c07155;
+  --feed-soft: #faece5;
+  --feed-border: #edd0c2;
 
-  --solids: #8c6c2d;
-  --solids-soft: rgba(140, 108, 45, 0.12);
-  --solids-border: rgba(140, 108, 45, 0.32);
+  --solids: #9e772f;
+  --solids-soft: #f8f0da;
+  --solids-border: #e9dbb6;
 
-  --night: #4e567a;
-  --night-soft: rgba(78, 86, 122, 0.12);
-  --night-border: rgba(78, 86, 122, 0.32);
+  --night: #6c648e;
+  --night-soft: #efecf7;
+  --night-border: #dcd6ec;
 
-  --success: #287a52;
-  --success-soft: rgba(40, 122, 82, 0.11);
-  --warning: #a36a1a;
-  --warning-soft: rgba(163, 106, 26, 0.13);
-  --error: #b8423a;
-  --error-soft: rgba(184, 66, 58, 0.12);
+  --success: #457d60;
+  --success-soft: #e6f2eb;
+  --warning: #b07a2c;
+  --warning-soft: #fbf2de;
+  --error: #c25b56;
+  --error-soft: #faeae9;
 
-  --shadow-sm: 0 1px 2px rgba(34, 31, 28, 0.04);
-  --shadow-md: 0 8px 24px rgba(34, 31, 28, 0.08);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --shadow-sm: 0 4px 16px rgba(96, 68, 52, 0.05);
+  --shadow-md: 0 12px 32px rgba(96, 68, 52, 0.09);
+  --radius-sm: 14px;
+  --radius-md: 20px;
+  --radius-lg: 26px;
   --radius-pill: 999px;
 }
 
 [data-theme='dark'] {
-  --bg: #151412;
-  --surface: #1d1b18;
-  --surface-subtle: #26231f;
-  --border: #322e29;
-  --border-strong: #464038;
-  --ink: #f3efe8;
-  --ink-muted: #aba397;
-  --ink-soft: #81796f;
+  /* Cozy low-glare 3 AM night-feed palette */
+  --bg: #1c1817;
+  --surface: #26201e;
+  --surface-subtle: #312926;
+  --border: #3d332f;
+  --border-strong: #524540;
+  --ink: #f6eee8;
+  --ink-muted: #bbaea6;
+  --ink-soft: #8d7f78;
 
-  --primary: #57a990;
-  --primary-hover: #67baa1;
-  --primary-ink: #0f1b17;
-  --primary-soft: rgba(87, 169, 144, 0.15);
+  --primary: #df9581;
+  --primary-hover: #eab09f;
+  --primary-ink: #241714;
+  --primary-soft: rgba(223, 149, 129, 0.16);
 
-  --sleep: #7ab0d6;
-  --sleep-soft: rgba(122, 176, 214, 0.15);
-  --sleep-border: rgba(122, 176, 214, 0.34);
+  --sleep: #95b8d9;
+  --sleep-soft: rgba(149, 184, 217, 0.14);
+  --sleep-border: rgba(149, 184, 217, 0.28);
 
-  --feed: #e0916d;
-  --feed-soft: rgba(224, 145, 109, 0.15);
-  --feed-border: rgba(224, 145, 109, 0.34);
+  --feed: #e5a086;
+  --feed-soft: rgba(229, 160, 134, 0.15);
+  --feed-border: rgba(229, 160, 134, 0.28);
 
-  --solids: #d6b269;
-  --solids-soft: rgba(214, 178, 105, 0.15);
-  --solids-border: rgba(214, 178, 105, 0.34);
+  --solids: #e0c182;
+  --solids-soft: rgba(224, 193, 130, 0.14);
+  --solids-border: rgba(224, 193, 130, 0.28);
 
-  --night: #9ea6cc;
-  --night-soft: rgba(158, 166, 204, 0.16);
-  --night-border: rgba(158, 166, 204, 0.34);
+  --night: #b8b0db;
+  --night-soft: rgba(184, 176, 219, 0.15);
+  --night-border: rgba(184, 176, 219, 0.28);
 
-  --success: #62be8d;
-  --success-soft: rgba(98, 190, 141, 0.14);
-  --warning: #e0a751;
-  --warning-soft: rgba(224, 167, 81, 0.15);
-  --error: #e27870;
-  --error-soft: rgba(226, 120, 112, 0.14);
+  --success: #82c49f;
+  --success-soft: rgba(130, 196, 159, 0.14);
+  --warning: #e5b76b;
+  --warning-soft: rgba(229, 183, 107, 0.15);
+  --error: #e38b86;
+  --error-soft: rgba(227, 139, 134, 0.14);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.24);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.4);
 }
 
 *, *::before, *::after {
@@ -97,15 +98,16 @@ html, body {
   padding: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
+  font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14.5px;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, .font-serif {
-  font-family: 'Newsreader', Georgia, serif;
-  letter-spacing: -0.015em;
+  font-family: 'Fraunces', Georgia, serif;
+  letter-spacing: -0.01em;
+  font-weight: 500;
   margin: 0;
 }
 
@@ -119,6 +121,26 @@ button, input, select, textarea {
 
 .tabular { font-variant-numeric: tabular-nums; }
 
+.nursery-art {
+  width: 82px;
+  height: 82px;
+  border-radius: 22px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.nursery-art-lg {
+  width: 96px;
+  height: 96px;
+  border-radius: 24px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
 /* App Shell */
 .app-shell {
   min-height: 100vh;
@@ -130,15 +152,15 @@ button, input, select, textarea {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
 }
 
 .header-inner {
   max-width: 1320px;
   margin: 0 auto;
-  padding: 10px 20px;
+  padding: 12px 20px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -154,9 +176,9 @@ button, input, select, textarea {
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
   background: var(--primary-soft);
   color: var(--primary);
   display: grid;
@@ -165,7 +187,7 @@ button, input, select, textarea {
 }
 
 .brand-title {
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   font-weight: 600;
   line-height: 1.15;
 }
@@ -179,9 +201,10 @@ button, input, select, textarea {
 .mode-switch {
   display: inline-flex;
   padding: 4px;
-  background: var(--surface-subtle);
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
   gap: 4px;
 }
 
@@ -189,12 +212,12 @@ button, input, select, textarea {
   border: none;
   background: transparent;
   color: var(--ink-muted);
-  padding: 7px 14px;
-  border-radius: 9px;
+  padding: 7px 16px;
+  border-radius: var(--radius-pill);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
+  transition: background 0.18s ease, color 0.18s ease;
   white-space: nowrap;
 }
 
@@ -203,7 +226,7 @@ button, input, select, textarea {
 .mode-btn.active {
   background: var(--primary);
   color: var(--primary-ink);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 3px 10px rgba(201, 120, 99, 0.25);
 }
 
 .header-actions {
@@ -212,33 +235,36 @@ button, input, select, textarea {
   gap: 8px;
 }
 
-/* Buttons */
+/* Pillowy Mom-Friendly Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 13px;
-  border-radius: var(--radius-sm);
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
   white-space: nowrap;
 }
 
 .btn:hover {
   border-color: var(--primary);
-  background: var(--surface-subtle);
+  background: var(--primary-soft);
 }
+
+.btn:active { transform: scale(0.98); }
 
 .btn-primary {
   background: var(--primary);
   border-color: var(--primary);
   color: var(--primary-ink);
+  box-shadow: 0 4px 12px rgba(201, 120, 99, 0.22);
 }
 
 .btn-primary:hover {
@@ -256,7 +282,7 @@ button, input, select, textarea {
   border-color: transparent;
   background: transparent;
   color: var(--ink-muted);
-  padding: 6px 10px;
+  padding: 7px 12px;
 }
 
 .btn-ghost:hover {
@@ -267,7 +293,7 @@ button, input, select, textarea {
 
 .btn-pill {
   border-radius: var(--radius-pill);
-  padding: 6px 12px;
+  padding: 7px 14px;
 }
 
 .btn-link {
@@ -275,8 +301,8 @@ button, input, select, textarea {
   background: none;
   padding: 0;
   color: var(--primary);
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 

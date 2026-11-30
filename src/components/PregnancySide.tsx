@@ -62,34 +62,41 @@ export function PregnancySide({
     return (
       <div className="stack-md">
         <section className="card card-pad stack-md">
-          <div className="row-between" style={{ alignItems: 'flex-start' }}>
-            <div className="stack-sm" style={{ flex: 1, minWidth: 220 }}>
-              <div className="row-wrap">
-                <span className="badge badge-sleep">
-                  {currentTriInfo.title} · {currentTriInfo.weeks}
-                </span>
-                <span className="badge badge-success">All 3 Trimesters Free</span>
+          <div className="row-between" style={{ alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flex: 1, minWidth: 230 }}>
+              <img
+                src="/illustrations/pregnancy-bloom.jpg"
+                alt="Soft watercolor peach blossom illustration"
+                className="nursery-art-lg"
+              />
+              <div className="stack-sm">
+                <div className="row-wrap">
+                  <span className="badge badge-sleep">
+                    {currentTriInfo.title} · {currentTriInfo.weeks}
+                  </span>
+                  <span className="badge badge-success">Free All 3 Trimesters</span>
+                </div>
+                <h2 style={{ fontSize: '1.35rem', lineHeight: 1.25 }}>
+                  Week {pregnancy.currentWeek} · {pregnancy.babyNickname} is the size of a {milestone.size}
+                </h2>
+                <p className="muted">{milestone.dev}</p>
               </div>
-              <h2 style={{ fontSize: '1.35rem', lineHeight: 1.25 }}>
-                Week {pregnancy.currentWeek} · {pregnancy.babyNickname} is the size of a {milestone.size}
-              </h2>
-              <p className="muted">{milestone.dev}</p>
             </div>
             <button id="baby-arrived-bridge-btn" type="button" className="btn" onClick={onBabyArrived}>
-              Baby Arrived → Post-Birth
+              Baby Arrived →
             </button>
           </div>
 
           <div className="stack-sm" style={{ paddingTop: 12, borderTop: '1px solid var(--border)' }}>
             <div className="row-between">
               <label htmlFor="gestation-slider" className="muted">
-                Explore gestational week:{' '}
+                Peek ahead at any week:{' '}
                 <strong className="tabular" style={{ color: 'var(--ink)' }}>
                   Week {pregnancy.currentWeek} of 40
                 </strong>
               </label>
               <span className="muted tabular">
-                {daysLeft === 0 ? 'Full-term due window' : `${daysLeft} days remaining (${pct}%)`}
+                {daysLeft === 0 ? 'Sweet full-term window!' : `${daysLeft} days to go (${pct}%)`}
               </span>
             </div>
             <input
@@ -102,7 +109,7 @@ export function PregnancySide({
               onChange={e => onWeekChange(parseInt(e.target.value, 10))}
             />
             <p className="muted">
-              <strong style={{ color: 'var(--ink)' }}>Clinical priority:</strong> {milestone.focus}
+              <strong style={{ color: 'var(--ink)' }}>This week's gentle focus:</strong> {milestone.focus}
             </p>
           </div>
         </section>
