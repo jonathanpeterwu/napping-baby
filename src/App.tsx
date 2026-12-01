@@ -119,6 +119,19 @@ function loadInitialState(): AppState {
   return createInitialState();
 }
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+function checkIsStandalone(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone)
+  );
+}
+
 export default function App() {
   const [state, setState] = useState<AppState>(loadInitialState);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -127,11 +140,34 @@ export default function App() {
   const [defaultLogType, setDefaultLogType] = useState<LogEventType>('feed');
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [deferredInstall, setDeferredInstall] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isStandalone, setIsStandalone] = useState<boolean>(checkIsStandalone);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.theme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', state.theme === 'dark' ? '#191514' : '#fbf8f3');
+    }
     void syncNativeStatusBar(state.theme);
   }, [state.theme]);
+
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstall(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setDeferredInstall(null);
+      setIsStandalone(true);
+    };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -693,6 +729,17 @@ export default function App() {
           babyPhoto={state.babyPhoto}
           pregnancy={state.pregnancy}
           postbirth={state.postbirth}
+          isStandalone={isStandalone}
+          canPromptInstall={Boolean(deferredInstall)}
+          onTriggerInstall={async () => {
+            if (!deferredInstall) return;
+            await deferredInstall.prompt();
+            const choice = await deferredInstall.userChoice;
+            if (choice.outcome === 'accepted') {
+              setDeferredInstall(null);
+              setIsStandalone(true);
+            }
+          }}
           onClose={() => setProfileOpen(false)}
           onReopenOnboarding={() => setState(s => ({ ...s, hasOnboarded: false }))}
           onUpdateIdentity={(parentName, babyPhoto) => setState(s => ({ ...s, parentName, babyPhoto }))}

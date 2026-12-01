@@ -17,6 +17,9 @@ interface ProfileModalProps {
   babyPhoto: string | null;
   pregnancy: PregnancyState;
   postbirth: PostBirthState;
+  isStandalone?: boolean;
+  canPromptInstall?: boolean;
+  onTriggerInstall?: () => void;
   onClose: () => void;
   onReopenOnboarding: () => void;
   onUpdateIdentity: (parentName: string, babyPhoto: string | null) => void;
@@ -30,6 +33,9 @@ export function ProfileModal({
   babyPhoto: initPhoto,
   pregnancy,
   postbirth,
+  isStandalone = false,
+  canPromptInstall = false,
+  onTriggerInstall,
   onClose,
   onReopenOnboarding,
   onUpdateIdentity,
@@ -109,7 +115,7 @@ export function ProfileModal({
         </div>
 
         {/* Baby Photo Picker */}
-        <div className="row-between" style={{ padding: '10px 12px', borderRadius: 18, background: 'var(--surface-subtle)' }}>
+        <div className="row-between" style={{ padding: '12px 14px', borderRadius: 18, background: 'var(--surface-subtle)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <img src={avatarPreview} alt="Baby preview" className="avatar-md" />
             <div>
@@ -128,6 +134,30 @@ export function ProfileModal({
               </button>
             )}
           </div>
+        </div>
+
+        {/* Fullscreen Home Screen PWA Card */}
+        <div className="row-between" style={{ padding: '12px 14px', borderRadius: 18, background: 'var(--tile-sleep-bg)', color: 'var(--tile-sleep-ink)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <img src={`${baseUrl}apple-touch-icon.png`} alt="NurtureRhythm icon" style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <strong style={{ fontSize: 13 }}>
+                {isStandalone ? '✓ Running Fullscreen App' : 'Fullscreen iPad & iPhone App'}
+              </strong>
+              <div style={{ fontSize: 12, opacity: 0.85 }}>
+                {isStandalone
+                  ? 'Offline nursery mode & instant launch active'
+                  : canPromptInstall
+                    ? 'Install to launch fullscreen & work offline'
+                    : 'In Safari, tap Share (↑) → Add to Home Screen'}
+              </div>
+            </div>
+          </div>
+          {canPromptInstall && !isStandalone && onTriggerInstall && (
+            <button type="button" className="btn btn-primary" onClick={onTriggerInstall}>
+              Install
+            </button>
+          )}
         </div>
 
         <form className="stack-md" onSubmit={handleSubmit}>

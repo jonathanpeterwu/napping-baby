@@ -1,0 +1,33 @@
+{
+  "name": "NurtureRhythm — Baby Nap & Feeding",
+  "short_name": "NurtureRhythm",
+  "description": "Calm, evidence-based 3-trimester pregnancy & baby nap, feeding, and first-foods companion.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone"],
+  "orientation": "any",
+  "background_color": "#fbf8f3",
+  "theme_color": "#fbf8f3",
+  "categories": ["health", "lifestyle", "medical"],
+  "icons": [
+    {
+      "src": "./pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
