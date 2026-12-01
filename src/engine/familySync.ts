@@ -348,6 +348,7 @@ export async function fetchLatestFamilySnapshot(
     const res = await fetch(
       `${url}/rest/v1/family_rooms?room_id=eq.${encodeURIComponent(topic)}&select=payload&limit=1`,
       {
+        cache: 'no-store',
         headers: {
           apikey: key,
           Authorization: `Bearer ${key}`
@@ -360,7 +361,7 @@ export async function fetchLatestFamilySnapshot(
     return decryptSnapshot(rows[0].payload, cfg.roomCode);
   }
 
-  const res = await fetch(`${RELAY_ORIGIN}/${topic}/json?poll=1&since=all`);
+  const res = await fetch(`${RELAY_ORIGIN}/${topic}/json?poll=1&since=all`, { cache: 'no-store' });
   if (!res.ok) return null;
   const raw = await res.text();
   const lines = raw
