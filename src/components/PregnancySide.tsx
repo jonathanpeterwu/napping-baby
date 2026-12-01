@@ -61,7 +61,8 @@ export function PregnancySide({
     const selTasks = pregnancy.tasks.filter(t => t.trimester === selectedTrimester);
 
     return (
-      <div className="stack-lg">
+      <div className="ipad-split">
+        <div className="stack-lg">
         {/* 1. AIRY BORDERLESS PREGNANCY HERO (No right button crushing text) */}
         <section className="tile tile-preg stack-md">
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -181,6 +182,8 @@ export function PregnancySide({
             </div>
           </button>
         </section>
+
+        </div>
 
         {/* 3. CLEAN TRIMESTER CHECKLIST */}
         <section className="tile-card">

@@ -193,7 +193,8 @@ export function PostBirthSide({
     const recentLogs = [...postbirth.logs].reverse().slice(0, 4);
 
     return (
-      <div className="stack-lg">
+      <div className="ipad-split">
+        <div className="stack-lg">
         {/* 1. SINGLE CALM HERO TILE: Next Nap or Live Nap Timer */}
         <section className="tile tile-sleep stack-md">
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -423,6 +424,8 @@ export function PostBirthSide({
               {c.label}
             </button>
           ))}
+        </div>
+
         </div>
 
         {/* 4. QUIET "TODAY SO FAR" CARD + PROGRESSIVE DISCLOSURE */}

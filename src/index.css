@@ -184,6 +184,28 @@ textarea {
   }
 }
 
+/* iPad / Tablet Landscape Adaptive 2-Zone Nursery Layout */
+@media (min-width: 820px) {
+  .app-container {
+    max-width: 1000px;
+    padding: 0 28px;
+  }
+}
+
+.ipad-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (min-width: 820px) {
+  .ipad-split {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 22px;
+  }
+}
+
 /* ==================== AIRY PHOTO-FIRST HEADER ==================== */
 .airy-header {
   padding: 16px 0 10px;
