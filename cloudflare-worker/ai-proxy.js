@@ -79,10 +79,13 @@ export default {
 
       if (env.GEMINI_API_KEY) {
         const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
         const res = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': env.GEMINI_API_KEY
+          },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: String(systemPrompt).slice(0, 2000) }] },
             contents: [{ role: 'user', parts: [{ text: String(userText).slice(0, 1500) }] }]
@@ -90,7 +93,9 @@ export default {
         });
         if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
         const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const answerPart = parts.find(p => !p.thought && typeof p.text === 'string') || parts[0];
+        const text = answerPart?.text || '';
         return new Response(JSON.stringify({ text, provider: 'gemini' }), {
           headers: { ...headers, 'Content-Type': 'application/json' }
         });

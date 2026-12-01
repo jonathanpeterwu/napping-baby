@@ -34,8 +34,16 @@ function renderFormattedLines(text: string) {
   return lines.map((line, i) => {
     const trimmed = line.trim();
     if (!trimmed) return <div key={i} style={{ height: 6 }} />;
-    if (/^[-•]\s+/.test(trimmed)) {
-      const clean = trimmed.replace(/^[-•]\s+/, '');
+    if (/^#{1,4}\s+/.test(trimmed)) {
+      const heading = trimmed.replace(/^#{1,4}\s+/, '');
+      return (
+        <div key={i} style={{ fontWeight: 800, marginTop: i > 0 ? 6 : 0 }}>
+          {renderInlineTokens(heading)}
+        </div>
+      );
+    }
+    if (/^[-•*]\s+/.test(trimmed)) {
+      const clean = trimmed.replace(/^[-•*]\s+/, '');
       return (
         <div key={i} style={{ paddingLeft: 14, textIndent: -10 }}>
           • {renderInlineTokens(clean)}

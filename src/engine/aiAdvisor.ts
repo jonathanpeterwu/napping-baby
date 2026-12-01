@@ -230,6 +230,44 @@ export function getDefaultLLMConfig() {
   };
 }
 
+async function callGoogleGemini(
+  key: string,
+  rawModel: string,
+  systemPrompt: string,
+  userText: string
+): Promise<string | null> {
+  const gemModel = rawModel.trim() || 'gemini-2.5-flash';
+  const payload = JSON.stringify({
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents: [{ role: 'user', parts: [{ text: userText }] }]
+  });
+  const endpoints = [
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModel)}:generateContent`,
+    `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(gemModel)}:generateContent`
+  ];
+
+  let lastStatus = 0;
+  for (let i = 0; i < endpoints.length; i++) {
+    const res = await fetch(endpoints[i], {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key
+      },
+      body: payload
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts as Array<{ text?: string; thought?: boolean }> | undefined;
+      const answerPart = parts?.find(p => !p.thought && typeof p.text === 'string') || parts?.[0];
+      return answerPart?.text || null;
+    }
+    lastStatus = res.status;
+    if (res.status !== 401 && res.status !== 403) break;
+  }
+  throw new Error(`Gemini HTTP ${lastStatus}`);
+}
+
 export async function askAdvisor(userText: string, state: AppState): Promise<AdvisorResult> {
   // Always run built-in parser first so natural-language logging works instantaneously
   const builtIn = runBuiltInAdvisor(userText, state);
@@ -273,38 +311,14 @@ export async function askAdvisor(userText: string, state: AppState): Promise<Adv
         const data = (await res.json()) as { text?: string };
         if (data?.text) return { text: data.text, actions: builtIn.actions };
       } else if (ENV_GEMINI_KEY) {
-        const gemModel = model.trim() || 'gemini-2.5-flash';
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModel)}:generateContent?key=${encodeURIComponent(ENV_GEMINI_KEY)}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: userText }] }]
-          })
-        });
-        if (!res.ok) throw new Error(`Hosted Gemini HTTP ${res.status}`);
-        const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const text = await callGoogleGemini(ENV_GEMINI_KEY, model, systemPrompt, userText);
         if (text) return { text, actions: builtIn.actions };
       }
     }
 
     // 2. Google Gemini API
     if (provider === 'gemini') {
-      const gemModel = model.trim() || 'gemini-2.5-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: userText }] }]
-        })
-      });
-      if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-      const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const text = await callGoogleGemini(apiKey.trim(), model, systemPrompt, userText);
       if (text) return { text, actions: builtIn.actions };
     }
 
