@@ -271,7 +271,7 @@ export function OnboardingFlow({
               </div>
             </div>
 
-            <div className="row-between">
+            <div className="modal-footer">
               <button type="button" className="btn" onClick={() => setStep(1)}>
                 ← Back
               </button>
@@ -284,19 +284,17 @@ export function OnboardingFlow({
 
         {/* STEP 3: Stage-Specific Details */}
         {step === 3 && (
-          <div className="stack-md">
-            <div className="row-wrap" style={{ justifyContent: 'center', gap: 12 }}>
-              <img src={previewAvatar} alt="Baby avatar" className="avatar-md" />
-              <div>
-                <h2 id="onboard-heading" style={{ fontSize: '1.35rem', lineHeight: 1.2 }}>
-                  Personalize for {babyName.trim() || 'Baby'}
-                </h2>
-                <p className="muted">
-                  {mode === 'pregnancy'
-                    ? 'Set your current week so milestones and nutrition match.'
-                    : 'Tell us age & feeding style so nap and feed windows calibrate right away.'}
-                </p>
-              </div>
+          <div className="stack-lg">
+            <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+              <img src={previewAvatar} alt="Baby avatar" className="avatar-md" style={{ width: 60, height: 60 }} />
+              <h2 id="onboard-heading" style={{ fontSize: '1.42rem', lineHeight: 1.25 }}>
+                Personalize for {babyName.trim() || 'Baby'}
+              </h2>
+              <p className="muted" style={{ maxWidth: 400 }}>
+                {mode === 'pregnancy'
+                  ? 'Set your current week so milestones and nutrition match.'
+                  : 'Tell us age & feeding style so nap and feed windows calibrate right away.'}
+              </p>
             </div>
 
             {mode === 'pregnancy' ? (
@@ -336,8 +334,8 @@ export function OnboardingFlow({
                 </div>
               </div>
             ) : (
-              <div className="stack-sm">
-                <div className="grid-3">
+              <div className="stack-md">
+                <div className="grid-3-compact">
                   <div className="field">
                     <label htmlFor="onboard-mo">Months (0–24)</label>
                     <input
@@ -402,23 +400,22 @@ export function OnboardingFlow({
                   </div>
                 </div>
 
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', paddingTop: 4 }}>
+                <label className="checkbox-row">
                   <input
                     type="checkbox"
                     checked={startedSolids}
                     onChange={e => setStartedSolids(e.target.checked)}
-                    style={{ accentColor: 'var(--primary)' }}
                   />
                   <span>We've started solid foods (~6 months+)</span>
                 </label>
               </div>
             )}
 
-            <div className="row-between" style={{ paddingTop: 6 }}>
+            <div className="modal-footer">
               <button type="button" className="btn" onClick={() => setStep(2)}>
                 ← Back
               </button>
-              <button id="onboard-finish-btn" type="button" className="btn btn-primary" onClick={handleFinish}>
+              <button id="onboard-finish-btn" type="button" className="btn btn-primary" style={{ padding: '11px 20px' }} onClick={handleFinish}>
                 Start {babyName.trim() || 'Baby'}'s Plan →
               </button>
             </div>

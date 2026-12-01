@@ -178,7 +178,7 @@ export function ProfileModal({
                 <label htmlFor="pb-name">Baby's Name</label>
                 <input id="pb-name" className="input" value={name} onChange={e => setName(e.target.value)} required />
               </div>
-              <div className="grid-3">
+              <div className="grid-3-compact">
                 <div className="field">
                   <label htmlFor="pb-mo">Months (0–24)</label>
                   <input
@@ -240,19 +240,18 @@ export function ProfileModal({
                   <option value="combo">Combination</option>
                 </select>
               </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <label className="checkbox-row">
                 <input
                   type="checkbox"
                   checked={startedSolids}
                   onChange={e => setStartedSolids(e.target.checked)}
-                  style={{ accentColor: 'var(--primary)' }}
                 />
                 <span>Started solid foods (recommended around 6 months+)</span>
               </label>
             </>
           )}
 
-          <div className="row-between" style={{ paddingTop: 4 }}>
+          <div className="modal-footer">
             <button
               type="button"
               className="btn-link"
@@ -442,7 +441,7 @@ export function ActionModal({
             </>
           )}
 
-          <div className="row-wrap" style={{ justifyContent: 'flex-end' }}>
+          <div className="modal-footer" style={{ justifyContent: 'flex-end' }}>
             <button type="button" className="btn" onClick={onClose}>
               Cancel
             </button>
@@ -484,7 +483,7 @@ export function SummaryModal({ title, content, onClose }: SummaryModalProps) {
           </button>
         </div>
         <pre className="summary-pre">{content}</pre>
-        <div className="row-between">
+        <div className="modal-footer">
           <span style={{ color: 'var(--success)', fontSize: 12.5 }}>{copied ? 'Copied to clipboard!' : ''}</span>
           <div className="row-wrap">
             <button type="button" className="btn" onClick={onClose}>
