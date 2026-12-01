@@ -37,6 +37,7 @@ export interface ContractionEntry {
 export interface PregnancyState {
   babyNickname: string;
   currentWeek: number;
+  dueDate?: string | null;
   feedingPlan: FeedingPlan;
   tasks: TrimesterTask[];
   hospitalBag: ChecklistItem[];
@@ -47,6 +48,8 @@ export interface PregnancyState {
 
 export interface BabyProfile {
   name: string;
+  birthDate?: string | null;
+  dueDate?: string | null;
   months: number;
   weeks: number;
   preemieWeeks: number;

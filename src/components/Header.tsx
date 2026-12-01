@@ -1,5 +1,6 @@
 import { formatAgeText, formatClock } from '../engine/scheduleEngine';
 import type { AppMode, PostBirthState, PregnancyState } from '../types';
+import { computeLiveGestation } from '../utils/gestationCalendar';
 
 interface HeaderProps {
   mode: AppMode;
@@ -45,8 +46,9 @@ export function Header({
   const avatarSrc =
     babyPhoto || (isPreg ? `${baseUrl}illustrations/pregnancy-bloom.jpg` : `${baseUrl}illustrations/nap-moon.jpg`);
 
+  const gest = computeLiveGestation(pregnancy.dueDate, pregnancy.currentWeek);
   const title = isPreg
-    ? `${pregnancy.babyNickname} · Wk ${pregnancy.currentWeek}`
+    ? `${pregnancy.babyNickname} · ${gest.shortLabel}`
     : `${postbirth.baby.name} · ${formatAgeText(postbirth.baby)}`;
 
   const greeting = getWarmGreeting(postbirth.nowMins, parentName);

@@ -1,5 +1,9 @@
 import { AGE_BRACKETS, CUE_MODES, getBracketForAge, type AgeBracket } from '../data/pediatricData';
-import { getTrimesterForWeek } from '../data/pregnancyData';
+import {
+  computeLiveBabyAge,
+  computeLiveGestation,
+  formatFriendlyDate
+} from '../utils/gestationCalendar';
 import type { BabyProfile, LogEntry, PostBirthState, PregnancyState, ScheduleItem } from '../types';
 
 export function pad2(n: number): string {
@@ -35,13 +39,52 @@ export function formatDuration(mins: number): string {
   return `${h}h ${rem}m`;
 }
 
+export function resolveLiveBabyAge(baby: BabyProfile): {
+  months: number;
+  weeks: number;
+  extraDays: number;
+  preemieWeeks: number;
+  isFromBirthDate: boolean;
+} {
+  const live = computeLiveBabyAge(baby.birthDate, baby.dueDate);
+  if (live) {
+    return {
+      months: live.months,
+      weeks: live.weeks,
+      extraDays: live.extraDays,
+      preemieWeeks: live.autoPreemieWeeks !== null ? live.autoPreemieWeeks : baby.preemieWeeks,
+      isFromBirthDate: true
+    };
+  }
+  return {
+    months: baby.months,
+    weeks: baby.weeks,
+    extraDays: 0,
+    preemieWeeks: baby.preemieWeeks,
+    isFromBirthDate: false
+  };
+}
+
 export function formatAgeText(baby: BabyProfile): string {
-  if (baby.months === 0) return `${Math.max(1, baby.weeks)} wk${baby.weeks === 1 ? '' : 's'}`;
-  return baby.weeks > 0 ? `${baby.months}m ${baby.weeks}w` : `${baby.months} mo`;
+  const age = resolveLiveBabyAge(baby);
+  if (age.isFromBirthDate) {
+    if (age.months === 0) {
+      const totalWks = age.weeks;
+      if (totalWks === 0) return `${age.extraDays}d old`;
+      return age.extraDays > 0 ? `${totalWks}w ${age.extraDays}d` : `${totalWks} wk${totalWks === 1 ? '' : 's'}`;
+    }
+    if (age.months < 6 && age.extraDays > 0) {
+      return age.weeks > 0 ? `${age.months}m ${age.weeks}w ${age.extraDays}d` : `${age.months}m ${age.extraDays}d`;
+    }
+    return age.weeks > 0 ? `${age.months}m ${age.weeks}w` : `${age.months} mo`;
+  }
+  if (age.months === 0) return `${Math.max(1, age.weeks)} wk${age.weeks === 1 ? '' : 's'}`;
+  return age.weeks > 0 ? `${age.months}m ${age.weeks}w` : `${age.months} mo`;
 }
 
 export function buildSampleLogs(baby: BabyProfile, nowMins: number): LogEntry[] {
-  const { bracket } = getBracketForAge(baby.months, baby.weeks, baby.preemieWeeks);
+  const resolved = resolveLiveBabyAge(baby);
+  const { bracket } = getBracketForAge(resolved.months, resolved.weeks, resolved.preemieWeeks);
   const wake = baby.wakeTimeMins;
   const logs: LogEntry[] = [
     { id: 'log-1', type: 'wake', startMins: wake, endMins: wake, detail: 'Morning wake-up' }
@@ -131,7 +174,12 @@ export interface ComputedPostBirthPlan {
 
 export function computePostBirthPlan(pb: PostBirthState): ComputedPostBirthPlan {
   const { baby, logs, nowMins, cueMode } = pb;
-  const { bracket, effectiveWeeks } = getBracketForAge(baby.months, baby.weeks, baby.preemieWeeks);
+  const resolvedAge = resolveLiveBabyAge(baby);
+  const { bracket, effectiveWeeks } = getBracketForAge(
+    resolvedAge.months,
+    resolvedAge.weeks,
+    resolvedAge.preemieWeeks
+  );
   const cue = CUE_MODES.find(c => c.id === cueMode) || CUE_MODES[0];
 
   const sortedLogs = [...logs].sort((a, b) => a.startMins - b.startMins);
@@ -394,7 +442,8 @@ export function buildVisitSummary(
   postbirth: PostBirthState
 ): string {
   if (mode === 'pregnancy') {
-    const tri = getTrimesterForWeek(pregnancy.currentWeek);
+    const gest = computeLiveGestation(pregnancy.dueDate, pregnancy.currentWeek);
+    const tri = gest.trimester;
     const done = pregnancy.tasks.filter(t => t.done).length;
     const openCurrent =
       pregnancy.tasks
@@ -404,7 +453,8 @@ export function buildVisitSummary(
     return [
       'NURTURERHYTHM OB / MIDWIFE VISIT SUMMARY',
       `Baby: ${pregnancy.babyNickname}`,
-      `Gestation: Week ${pregnancy.currentWeek} (Trimester ${tri})`,
+      `Gestation: ${gest.exactLabel} (Trimester ${tri} · ${gest.countdownLabel})`,
+      ...(pregnancy.dueDate ? [`Estimated Due Date: ${formatFriendlyDate(pregnancy.dueDate, true)}`] : []),
       `Feeding Plan: ${pregnancy.feedingPlan}`,
       `3-Trimester Checklist: ${done}/${pregnancy.tasks.length} completed`,
       `Kick Count Session: ${pregnancy.kicks.length} movements logged`,
@@ -416,6 +466,7 @@ export function buildVisitSummary(
   }
 
   const plan = computePostBirthPlan(postbirth);
+  const resolvedAge = resolveLiveBabyAge(postbirth.baby);
   const logLines = postbirth.logs
     .map(
       l =>
@@ -424,7 +475,8 @@ export function buildVisitSummary(
     .join('\n');
   return [
     'NURTURERHYTHM PEDIATRICIAN / CAREGIVER SUMMARY',
-    `Baby: ${postbirth.baby.name} (${formatAgeText(postbirth.baby)}${postbirth.baby.preemieWeeks ? `, ${plan.effectiveWeeks}w adjusted` : ''})`,
+    `Baby: ${postbirth.baby.name} (${formatAgeText(postbirth.baby)}${resolvedAge.preemieWeeks ? `, ${plan.effectiveWeeks}w adjusted` : ''})`,
+    ...(postbirth.baby.birthDate ? [`Birth Date: ${formatFriendlyDate(postbirth.baby.birthDate, true)}`] : []),
     `Feeding Style: ${postbirth.baby.feedingType}${postbirth.baby.startedSolids ? ' + Solids' : ''}`,
     `Reference Time: ${formatClock(postbirth.nowMins)}`,
     '',

@@ -23,6 +23,12 @@ import {
 } from './engine/familySync';
 import { syncNativeStatusBar, triggerHaptic } from './engine/nativeBridge';
 import { buildSampleLogs, buildVisitSummary, formatClock } from './engine/scheduleEngine';
+import {
+  computeDueDateFromWeek,
+  computeLiveBabyAge,
+  computeLiveGestation,
+  toLocalDateInput
+} from './utils/gestationCalendar';
 import type {
   AppMode,
   AppState,
@@ -90,6 +96,7 @@ function createInitialState(): AppState {
     pregnancy: {
       babyNickname: 'Baby Maya',
       currentWeek: 24,
+      dueDate: computeDueDateFromWeek(24),
       feedingPlan: 'combo',
       tasks: DEFAULT_TRIMESTER_TASKS.map(t => ({ ...t })),
       hospitalBag: DEFAULT_HOSPITAL_BAG.map(i => ({ ...i })),
@@ -138,7 +145,7 @@ function loadInitialState(): AppState {
         parsed.postbirth.isSampleData ??
         (parsed.postbirth.logs.length > 1 && parsed.postbirth.logs.every(l => /^log-\d{1,2}$/.test(l.id)));
 
-      return {
+      return syncLiveCalendar({
         ...parsed,
         updatedAt: parsed.updatedAt || Date.now(),
         theme: parsed.theme === 'dark' ? 'dark' : 'light',
@@ -152,6 +159,10 @@ function loadInitialState(): AppState {
         familySync: parsed.familySync
           ? { ...defaultSync, ...parsed.familySync }
           : defaultSync,
+        pregnancy: {
+          ...parsed.pregnancy,
+          dueDate: parsed.pregnancy.dueDate ?? null
+        },
         postbirth: {
           ...parsed.postbirth,
           liveClock: useLiveClock,
@@ -162,12 +173,47 @@ function loadInitialState(): AppState {
           activeNapPaused: parsed.postbirth.activeNapPaused ?? false,
           triedFoods: parsed.postbirth.triedFoods ?? { ...DEFAULT_TRIED_FOODS }
         }
-      };
+      });
     }
   } catch {
     // ignore storage restriction
   }
   return createInitialState();
+}
+
+/**
+ * Keeps pregnancy week (from exact EDD) and baby age (from exact birth date)
+ * in step with the real calendar. Returns the same object when nothing changed.
+ */
+function syncLiveCalendar(s: AppState): AppState {
+  let next = s;
+  if (s.pregnancy.dueDate) {
+    const g = computeLiveGestation(s.pregnancy.dueDate, s.pregnancy.currentWeek);
+    if (g.week !== s.pregnancy.currentWeek) {
+      next = {
+        ...next,
+        selectedTrimester: s.mode === 'pregnancy' ? g.trimester : next.selectedTrimester,
+        pregnancy: { ...next.pregnancy, currentWeek: g.week }
+      };
+    }
+  }
+  const baby = s.postbirth.baby;
+  if (baby.birthDate) {
+    const age = computeLiveBabyAge(baby.birthDate, baby.dueDate);
+    if (age) {
+      const preemie = age.autoPreemieWeeks ?? baby.preemieWeeks;
+      if (age.months !== baby.months || age.weeks !== baby.weeks || preemie !== baby.preemieWeeks) {
+        next = {
+          ...next,
+          postbirth: {
+            ...next.postbirth,
+            baby: { ...baby, months: age.months, weeks: age.weeks, preemieWeeks: preemie }
+          }
+        };
+      }
+    }
+  }
+  return next;
 }
 
 interface BeforeInstallPromptEvent extends Event {
@@ -254,6 +300,20 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVis);
     };
   }, [state.postbirth.liveClock]);
+
+  // Live calendar — roll pregnancy week (from EDD) & baby age (from birth date) over at midnight / on wake
+  useEffect(() => {
+    const tick = () => setState(syncLiveCalendar);
+    const timerId = window.setInterval(tick, 60_000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(timerId);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
 
   // Persist state locally
   useEffect(() => {
@@ -473,7 +533,9 @@ export default function App() {
     const text = rawText.trim();
     if (!text) return;
     const tStamp =
-      state.mode === 'pregnancy' ? `Wk ${state.pregnancy.currentWeek}` : formatClock(state.postbirth.nowMins);
+      state.mode === 'pregnancy'
+        ? computeLiveGestation(state.pregnancy.dueDate, state.pregnancy.currentWeek).shortLabel
+        : formatClock(state.postbirth.nowMins);
 
     const userMsg = { id: `u-${Date.now()}`, role: 'user' as const, time: tStamp, text };
     const snapshot: AppState = {
@@ -606,7 +668,19 @@ export default function App() {
       const carriedFeeding =
         s.pregnancy.feedingPlan === 'undecided' ? s.postbirth.baby.feedingType : s.pregnancy.feedingPlan;
       const nowM = getCurrentLocalMins();
-      const updatedBaby = { ...s.postbirth.baby, name: cleanName, feedingType: carriedFeeding };
+      const birthDate = toLocalDateInput(new Date());
+      const dueDate = s.pregnancy.dueDate ?? null;
+      const age = computeLiveBabyAge(birthDate, dueDate);
+      const updatedBaby = {
+        ...s.postbirth.baby,
+        name: cleanName,
+        feedingType: carriedFeeding,
+        birthDate,
+        dueDate,
+        months: 0,
+        weeks: 0,
+        preemieWeeks: age?.autoPreemieWeeks ?? 0
+      };
       return {
         ...s,
         mode: 'postbirth',
@@ -758,6 +832,16 @@ export default function App() {
                   selectedTrimester: getTrimesterForWeek(w),
                   pregnancy: { ...s.pregnancy, currentWeek: w }
                 }))
+              }
+              onDueDateChange={dueDate =>
+                setState(s => {
+                  const g = computeLiveGestation(dueDate, s.pregnancy.currentWeek);
+                  return {
+                    ...s,
+                    selectedTrimester: g.trimester,
+                    pregnancy: { ...s.pregnancy, dueDate, currentWeek: g.week }
+                  };
+                })
               }
               onToggleTask={id =>
                 setState(s => ({
@@ -1081,21 +1165,24 @@ export default function App() {
           initialBabyName={state.postbirth.baby.name}
           initialPhoto={state.babyPhoto}
           initialWeek={state.pregnancy.currentWeek}
+          initialDueDate={state.pregnancy.dueDate}
           initialBaby={state.postbirth.baby}
           onSkip={() => setState(s => ({ ...s, hasOnboarded: true }))}
           onComplete={payload => {
             const nowM = getCurrentLocalMins();
+            const g = computeLiveGestation(payload.dueDate, payload.currentWeek);
             setState(s => ({
               ...s,
               hasOnboarded: true,
               mode: payload.mode,
               parentName: payload.parentName,
               babyPhoto: payload.babyPhoto,
-              selectedTrimester: getTrimesterForWeek(payload.currentWeek),
+              selectedTrimester: g.trimester,
               pregnancy: {
                 ...s.pregnancy,
                 babyNickname: payload.babyName,
-                currentWeek: payload.currentWeek,
+                currentWeek: g.week,
+                dueDate: payload.dueDate,
                 feedingPlan: payload.feedingPlan
               },
               postbirth: {
@@ -1145,11 +1232,14 @@ export default function App() {
           onReopenOnboarding={() => setState(s => ({ ...s, hasOnboarded: false }))}
           onUpdateIdentity={(parentName, babyPhoto) => setState(s => ({ ...s, parentName, babyPhoto }))}
           onSavePregnancy={data =>
-            setState(s => ({
-              ...s,
-              selectedTrimester: getTrimesterForWeek(data.currentWeek),
-              pregnancy: { ...s.pregnancy, ...data }
-            }))
+            setState(s => {
+              const g = computeLiveGestation(data.dueDate, data.currentWeek);
+              return {
+                ...s,
+                selectedTrimester: g.trimester,
+                pregnancy: { ...s.pregnancy, ...data, currentWeek: g.week }
+              };
+            })
           }
           onSavePostBirth={(baby, nowMins, liveClock) =>
             setState(s => ({

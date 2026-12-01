@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getTrimesterForWeek, getWeekMilestone, TRIMESTER_INFO } from '../data/pregnancyData';
 import type { PregnancyState, PregnancySubTab } from '../types';
+import { computeLiveGestation } from '../utils/gestationCalendar';
 
 interface PregnancySideProps {
   babyPhoto: string | null;
@@ -10,6 +11,7 @@ interface PregnancySideProps {
   onSelectTrimester: (t: 1 | 2 | 3) => void;
   onSelectSubTab: (tab: PregnancySubTab) => void;
   onWeekChange: (week: number) => void;
+  onDueDateChange: (dueDate: string | null) => void;
   onToggleTask: (id: string) => void;
   onToggleBagItem: (id: string) => void;
   onLogKick: () => void;
@@ -28,6 +30,7 @@ export function PregnancySide({
   onSelectTrimester,
   onSelectSubTab,
   onWeekChange,
+  onDueDateChange,
   onToggleTask,
   onToggleBagItem,
   onLogKick,
@@ -38,6 +41,7 @@ export function PregnancySide({
   onBabyArrived
 }: PregnancySideProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [peekWeek, setPeekWeek] = useState<number | null>(null);
   const isTimingContraction = pregnancy.activeContractionStartMs !== null;
 
   useEffect(() => {
@@ -51,10 +55,12 @@ export function PregnancySide({
       ? Math.max(1, Math.round((nowMs - pregnancy.activeContractionStartMs) / 1000))
       : 0;
 
-  const currentTri = getTrimesterForWeek(pregnancy.currentWeek);
+  const liveGest = computeLiveGestation(pregnancy.dueDate, pregnancy.currentWeek);
+  const activeWeek = pregnancy.dueDate && peekWeek !== null ? peekWeek : liveGest.week;
+  const isPeeking = Boolean(pregnancy.dueDate && peekWeek !== null && peekWeek !== liveGest.week);
+  const currentTri = getTrimesterForWeek(activeWeek);
   const currentTriInfo = TRIMESTER_INFO[currentTri];
-  const milestone = getWeekMilestone(pregnancy.currentWeek);
-  const daysLeft = Math.max(0, (40 - pregnancy.currentWeek) * 7);
+  const milestone = getWeekMilestone(activeWeek);
 
   if (subTab === 'roadmap') {
     const selInfo = TRIMESTER_INFO[selectedTrimester];
@@ -63,7 +69,7 @@ export function PregnancySide({
     return (
       <div className="ipad-split">
         <div className="stack-lg">
-        {/* 1. AIRY BORDERLESS PREGNANCY HERO (No right button crushing text) */}
+        {/* 1. AIRY BORDERLESS PREGNANCY HERO WITH LIVE DUE DATE */}
         <section className="tile tile-preg stack-md">
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <img
@@ -73,13 +79,66 @@ export function PregnancySide({
               style={{ borderRadius: babyPhoto ? '50%' : 22 }}
             />
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.78 }}>
-                {currentTriInfo.title} · Free · {daysLeft === 0 ? 'Full term' : `${daysLeft}d to go`}
+              <div className="tabular" style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.82 }}>
+                {currentTriInfo.title} · {liveGest.countdownLabel}
               </div>
-              <h2 style={{ fontSize: '1.35rem', lineHeight: 1.2, marginTop: 2 }}>
-                Week {pregnancy.currentWeek} · {milestone.size}
+              <h2 className="tabular" style={{ fontSize: '1.35rem', lineHeight: 1.2, marginTop: 2 }}>
+                {isPeeking ? `Peeking · Week ${activeWeek}` : liveGest.exactLabel} · {milestone.size}
               </h2>
               <div style={{ fontSize: 12.5, opacity: 0.85, marginTop: 4 }}>{milestone.focus}</div>
+            </div>
+          </div>
+
+          {/* Inline Live Due Date Bar */}
+          <div
+            className="row-between"
+            style={{
+              padding: '8px 12px',
+              borderRadius: 14,
+              background: 'var(--tile-icon-bg)',
+              gap: 10
+            }}
+          >
+            <label
+              htmlFor="hero-due-date"
+              style={{ fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap' }}
+            >
+              {pregnancy.dueDate ? '● Live Due Date' : 'Set Due Date'}
+            </label>
+            <div className="row-wrap" style={{ flex: 1, justifyContent: 'flex-end', minWidth: 0 }}>
+              <input
+                id="hero-due-date"
+                type="date"
+                className="tabular"
+                value={pregnancy.dueDate || ''}
+                onChange={e => {
+                  const val = e.target.value || null;
+                  setPeekWeek(null);
+                  onDueDateChange(val);
+                }}
+                style={{
+                  border: 0,
+                  background: 'transparent',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  padding: '2px 4px',
+                  minWidth: 0,
+                  outline: 'none'
+                }}
+              />
+              {isPeeking && (
+                <button
+                  type="button"
+                  className="soft-pill"
+                  style={{ padding: '4px 10px', fontSize: 11.5 }}
+                  onClick={() => {
+                    setPeekWeek(null);
+                    onSelectTrimester(liveGest.trimester);
+                  }}
+                >
+                  ↺ {liveGest.shortLabel}
+                </button>
+              )}
             </div>
           </div>
 
@@ -89,9 +148,17 @@ export function PregnancySide({
             type="range"
             min={4}
             max={41}
-            value={pregnancy.currentWeek}
-            aria-label="Pregnancy week"
-            onChange={e => onWeekChange(parseInt(e.target.value, 10))}
+            value={activeWeek}
+            aria-label="Browse pregnancy weeks"
+            onChange={e => {
+              const w = parseInt(e.target.value, 10);
+              if (pregnancy.dueDate) {
+                setPeekWeek(w);
+                onSelectTrimester(getTrimesterForWeek(w));
+              } else {
+                onWeekChange(w);
+              }
+            }}
           />
         </section>
 

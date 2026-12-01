@@ -9,6 +9,7 @@ import type {
   PostBirthState,
   PregnancyState
 } from '../types';
+import { computeLiveBabyAge, computeLiveGestation } from '../utils/gestationCalendar';
 import { resizePhotoToDataUrl } from '../utils/imageResize';
 
 interface ProfileModalProps {
@@ -24,7 +25,12 @@ interface ProfileModalProps {
   onOpenSync?: () => void;
   onReopenOnboarding: () => void;
   onUpdateIdentity: (parentName: string, babyPhoto: string | null) => void;
-  onSavePregnancy: (data: { babyNickname: string; currentWeek: number; feedingPlan: FeedingPlan }) => void;
+  onSavePregnancy: (data: {
+    babyNickname: string;
+    currentWeek: number;
+    dueDate: string | null;
+    feedingPlan: FeedingPlan;
+  }) => void;
   onSavePostBirth: (baby: BabyProfile, nowMins: number, liveClock: boolean) => void;
 }
 
@@ -50,11 +56,14 @@ export function ProfileModal({
 
   // Pregnancy fields
   const [nick, setNick] = useState(pregnancy.babyNickname);
+  const [dueDate, setDueDate] = useState<string>(pregnancy.dueDate || '');
   const [week, setWeek] = useState(pregnancy.currentWeek);
   const [feedPlan, setFeedPlan] = useState<FeedingPlan>(pregnancy.feedingPlan);
 
   // Post-Birth fields
   const [name, setName] = useState(postbirth.baby.name);
+  const [birthDate, setBirthDate] = useState<string>(postbirth.baby.birthDate || '');
+  const [babyDueDate, setBabyDueDate] = useState<string>(postbirth.baby.dueDate || '');
   const [months, setMonths] = useState(postbirth.baby.months);
   const [weeks, setWeeks] = useState(postbirth.baby.weeks);
   const [preemie, setPreemie] = useState(postbirth.baby.preemieWeeks);
@@ -67,6 +76,9 @@ export function ProfileModal({
   const baseUrl = import.meta.env.BASE_URL;
   const avatarPreview =
     photo || (mode === 'pregnancy' ? `${baseUrl}illustrations/pregnancy-bloom.jpg` : `${baseUrl}illustrations/nap-moon.jpg`);
+
+  const liveGest = computeLiveGestation(dueDate || null, week);
+  const liveBaby = computeLiveBabyAge(birthDate || null, babyDueDate || null);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -85,7 +97,8 @@ export function ProfileModal({
     if (mode === 'pregnancy') {
       onSavePregnancy({
         babyNickname: nick.trim() || 'Baby',
-        currentWeek: Math.max(4, Math.min(41, week || 24)),
+        currentWeek: Math.max(4, Math.min(41, liveGest.week)),
+        dueDate: dueDate || null,
         feedingPlan: feedPlan
       });
     } else {
@@ -94,9 +107,14 @@ export function ProfileModal({
       onSavePostBirth(
         {
           name: name.trim() || 'Baby',
-          months: Math.max(0, Math.min(24, months || 0)),
-          weeks: Math.max(0, Math.min(3, weeks || 0)),
-          preemieWeeks: Math.max(0, Math.min(16, preemie || 0)),
+          birthDate: birthDate || null,
+          dueDate: babyDueDate || null,
+          months: liveBaby ? liveBaby.months : Math.max(0, Math.min(24, months || 0)),
+          weeks: liveBaby ? liveBaby.weeks : Math.max(0, Math.min(3, weeks || 0)),
+          preemieWeeks:
+            liveBaby && liveBaby.autoPreemieWeeks !== null
+              ? liveBaby.autoPreemieWeeks
+              : Math.max(0, Math.min(16, preemie || 0)),
           wakeTimeMins: timeInputToMins(wake),
           feedingType,
           startedSolids
@@ -113,7 +131,7 @@ export function ProfileModal({
       <div className="modal-panel stack-md">
         <div className="row-between">
           <h2 className="card-title">
-            {mode === 'pregnancy' ? 'Pregnancy & Baby Profile' : "Baby's Profile & Photo"}
+            {mode === 'pregnancy' ? 'Pregnancy & Due Date Profile' : "Baby's Profile & Dates"}
           </h2>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             ✕
@@ -192,18 +210,16 @@ export function ProfileModal({
                 <label htmlFor="prof-nick">Baby Nickname / Name</label>
                 <input id="prof-nick" className="input" value={nick} onChange={e => setNick(e.target.value)} required />
               </div>
+
               <div className="grid-2">
                 <div className="field">
-                  <label htmlFor="prof-wk">Gestational Week (4–41)</label>
+                  <label htmlFor="prof-duedate">Estimated Due Date (Live)</label>
                   <input
-                    id="prof-wk"
+                    id="prof-duedate"
                     className="input tabular"
-                    type="number"
-                    min={4}
-                    max={41}
-                    value={week}
-                    onChange={e => setWeek(parseInt(e.target.value, 10) || 4)}
-                    required
+                    type="date"
+                    value={dueDate}
+                    onChange={e => setDueDate(e.target.value)}
                   />
                 </div>
                 <div className="field">
@@ -221,6 +237,31 @@ export function ProfileModal({
                   </select>
                 </div>
               </div>
+
+              {dueDate ? (
+                <div className="row-between" style={{ padding: '10px 14px', borderRadius: 14, background: 'var(--tile-preg-bg)', color: 'var(--tile-preg-ink)', fontSize: 12.5 }}>
+                  <span className="tabular" style={{ fontWeight: 700 }}>
+                    ● Live: {liveGest.exactLabel} · Trimester {liveGest.trimester} ({liveGest.countdownLabel})
+                  </span>
+                  <button type="button" className="btn-link" style={{ fontSize: 12 }} onClick={() => setDueDate('')}>
+                    Clear date
+                  </button>
+                </div>
+              ) : (
+                <div className="field">
+                  <label htmlFor="prof-wk">Or Rough Gestational Week (4–41)</label>
+                  <input
+                    id="prof-wk"
+                    className="input tabular"
+                    type="number"
+                    min={4}
+                    max={41}
+                    value={week}
+                    onChange={e => setWeek(parseInt(e.target.value, 10) || 4)}
+                    required
+                  />
+                </div>
+              )}
             </>
           ) : (
             <>
@@ -228,45 +269,90 @@ export function ProfileModal({
                 <label htmlFor="pb-name">Baby's Name</label>
                 <input id="pb-name" className="input" value={name} onChange={e => setName(e.target.value)} required />
               </div>
-              <div className="grid-3-compact">
+
+              <div className="grid-2">
                 <div className="field">
-                  <label htmlFor="pb-mo">Months (0–24)</label>
+                  <label htmlFor="pb-dob">Birth Date (Live Age)</label>
                   <input
-                    id="pb-mo"
+                    id="pb-dob"
                     className="input tabular"
-                    type="number"
-                    min={0}
-                    max={24}
-                    value={months}
-                    onChange={e => setMonths(parseInt(e.target.value, 10) || 0)}
-                    required
+                    type="date"
+                    value={birthDate}
+                    onChange={e => setBirthDate(e.target.value)}
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="pb-wk">Extra Weeks</label>
+                  <label htmlFor="pb-duedate">Original Due Date (Optional / Preemie)</label>
                   <input
-                    id="pb-wk"
+                    id="pb-duedate"
                     className="input tabular"
-                    type="number"
-                    min={0}
-                    max={3}
-                    value={weeks}
-                    onChange={e => setWeeks(parseInt(e.target.value, 10) || 0)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="pb-pre">Preemie Wks</label>
-                  <input
-                    id="pb-pre"
-                    className="input tabular"
-                    type="number"
-                    min={0}
-                    max={16}
-                    value={preemie}
-                    onChange={e => setPreemie(parseInt(e.target.value, 10) || 0)}
+                    type="date"
+                    value={babyDueDate}
+                    onChange={e => setBabyDueDate(e.target.value)}
                   />
                 </div>
               </div>
+
+              {liveBaby ? (
+                <div className="row-between" style={{ padding: '10px 14px', borderRadius: 14, background: 'var(--tile-sleep-bg)', color: 'var(--tile-sleep-ink)', fontSize: 12.5 }}>
+                  <span className="tabular" style={{ fontWeight: 700 }}>
+                    ● Live Age: {liveBaby.months}m {liveBaby.weeks}w {liveBaby.extraDays}d
+                    {liveBaby.autoPreemieWeeks ? ` · ${liveBaby.autoPreemieWeeks}w preemie adjusted` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-link"
+                    style={{ fontSize: 12 }}
+                    onClick={() => {
+                      setBirthDate('');
+                      setBabyDueDate('');
+                    }}
+                  >
+                    Enter manually
+                  </button>
+                </div>
+              ) : (
+                <div className="grid-3-compact">
+                  <div className="field">
+                    <label htmlFor="pb-mo">Months (0–24)</label>
+                    <input
+                      id="pb-mo"
+                      className="input tabular"
+                      type="number"
+                      min={0}
+                      max={24}
+                      value={months}
+                      onChange={e => setMonths(parseInt(e.target.value, 10) || 0)}
+                      required
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="pb-wk">Extra Weeks</label>
+                    <input
+                      id="pb-wk"
+                      className="input tabular"
+                      type="number"
+                      min={0}
+                      max={3}
+                      value={weeks}
+                      onChange={e => setWeeks(parseInt(e.target.value, 10) || 0)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="pb-pre">Preemie Wks</label>
+                    <input
+                      id="pb-pre"
+                      className="input tabular"
+                      type="number"
+                      min={0}
+                      max={16}
+                      value={preemie}
+                      onChange={e => setPreemie(parseInt(e.target.value, 10) || 0)}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div className="grid-2">
                 <div className="field">
                   <label htmlFor="pb-wake">Morning Wake</label>

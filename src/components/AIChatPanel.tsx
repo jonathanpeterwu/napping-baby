@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { getTrimesterForWeek } from '../data/pregnancyData';
 import { hasHostedAIConfigured } from '../engine/aiAdvisor';
 import { formatAgeText, formatClock } from '../engine/scheduleEngine';
 import type { AppMode, ChatAction, ChatMessage, LiveLLMConfig, LLMProvider, PostBirthState, PregnancyState } from '../types';
+import { computeLiveGestation } from '../utils/gestationCalendar';
 
 interface AIChatPanelProps {
   mode: AppMode;
@@ -92,15 +92,16 @@ export function AIChatPanel({
     }
   }, [messages, isSending]);
 
+  const gest = computeLiveGestation(pregnancy.dueDate, pregnancy.currentWeek);
   const contextLine =
     mode === 'pregnancy'
-      ? `Pregnancy · Week ${pregnancy.currentWeek} (Trimester ${getTrimesterForWeek(pregnancy.currentWeek)})`
+      ? `Pregnancy · ${gest.exactLabel} (Trimester ${gest.trimester} · ${gest.countdownLabel})`
       : `${postbirth.baby.name} · ${formatAgeText(postbirth.baby)} · ${formatClock(postbirth.nowMins)}`;
 
   const quickChips =
     mode === 'pregnancy'
       ? [
-          `Week ${pregnancy.currentWeek} scans?`,
+          `Week ${gest.week} scans?`,
           'Foods to avoid',
           'Overnight shifts',
           'Kick counts & 5-1-1'

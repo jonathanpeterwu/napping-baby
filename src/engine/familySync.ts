@@ -71,6 +71,7 @@ export interface SyncedFamilySnapshot {
   pregnancy: {
     babyNickname: string;
     currentWeek: number;
+    dueDate?: string | null;
     feedingPlan: FeedingPlan;
     doneTaskIds: string[];
     customTasks: TrimesterTask[];
@@ -103,6 +104,7 @@ export function extractSnapshot(state: AppState, updatedAt = Date.now()): Synced
     pregnancy: {
       babyNickname: state.pregnancy.babyNickname,
       currentWeek: state.pregnancy.currentWeek,
+      dueDate: state.pregnancy.dueDate ?? null,
       feedingPlan: state.pregnancy.feedingPlan,
       doneTaskIds: state.pregnancy.tasks.filter(t => t.done).map(t => t.id),
       customTasks: state.pregnancy.tasks.filter(t => t.id.startsWith('custom-')).slice(-15),
@@ -132,6 +134,7 @@ export function getSyncStateFingerprint(state: AppState): string {
     preg: {
       nick: state.pregnancy.babyNickname,
       wk: state.pregnancy.currentWeek,
+      due: state.pregnancy.dueDate ?? null,
       fp: state.pregnancy.feedingPlan,
       doneTasks: state.pregnancy.tasks.filter(t => t.done).map(t => t.id),
       customTasks: state.pregnancy.tasks.filter(t => t.id.startsWith('custom-')).slice(-15),
@@ -176,6 +179,7 @@ export function mergeSnapshotIntoState(prev: AppState, snap: SyncedFamilySnapsho
       ...prev.pregnancy,
       babyNickname: snap.pregnancy.babyNickname,
       currentWeek: snap.pregnancy.currentWeek,
+      dueDate: snap.pregnancy.dueDate ?? prev.pregnancy.dueDate ?? null,
       feedingPlan: snap.pregnancy.feedingPlan,
       tasks: [...baseTasks, ...customTasks],
       hospitalBag: prev.pregnancy.hospitalBag.map(i => ({ ...i, done: doneBagSet.has(i.id) })),

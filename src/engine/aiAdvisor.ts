@@ -1,5 +1,6 @@
-import { getTrimesterForWeek, getWeekMilestone, TRIMESTER_INFO } from '../data/pregnancyData';
+import { getWeekMilestone, TRIMESTER_INFO } from '../data/pregnancyData';
 import type { AppState, ChatAction, LogEntry, TrimesterTask } from '../types';
+import { computeLiveGestation, formatFriendlyDate } from '../utils/gestationCalendar';
 import { computePostBirthPlan, formatAgeText, formatClock, formatDuration } from './scheduleEngine';
 
 export interface AdvisorResult {
@@ -33,9 +34,10 @@ export function runBuiltInAdvisor(userText: string, state: AppState): AdvisorRes
   // ================= PREGNANCY 3-TRIMESTER SIDE =================
   if (state.mode === 'pregnancy') {
     const p = state.pregnancy;
-    const tri = getTrimesterForWeek(p.currentWeek);
+    const gest = computeLiveGestation(p.dueDate, p.currentWeek);
+    const tri = gest.trimester;
     const triInfo = TRIMESTER_INFO[tri];
-    const mile = getWeekMilestone(p.currentWeek);
+    const mile = getWeekMilestone(gest.week);
     const remaining = p.tasks.filter(t => t.trimester === tri && !t.done);
 
     const addTaskMatch = userText.match(/^add\s+(.+?)(?:\s+to\s+(?:t|trimester\s*)([123]))?$/i);
@@ -45,7 +47,7 @@ export function runBuiltInAdvisor(userText: string, state: AppState): AdvisorRes
       const newTask: TrimesterTask = {
         id: `custom-${Date.now()}`,
         trimester: targetTri,
-        timing: `Wk ${p.currentWeek}+`,
+        timing: `Wk ${gest.week}+`,
         category: 'Custom',
         title,
         done: false
@@ -67,7 +69,7 @@ export function runBuiltInAdvisor(userText: string, state: AppState): AdvisorRes
 
     if (/\b(nutrition|eat|food|calories|protein|water|avoid|sushi|coffee|caffeine|vitamin)\b/i.test(lower)) {
       return {
-        text: `**Trimester ${tri} (Week ${p.currentWeek}) Nutrition & Safety Targets (ACOG/WHO):**\n\n- **Calorie bump:** ${triInfo.extraKcal}\n- **Protein & Hydration:** ${triInfo.protein} · ${triInfo.water}\n- **Priority micronutrients:** ${triInfo.keyNutrients}\n- **Caffeine:** Keep ≤**200 mg/day** (~one 12 oz coffee).\n- **Avoid:** Raw/undercooked fish or meats, high-mercury fish (shark, swordfish, king mackerel), unpasteurized dairy/juices, and unheated deli meats.`,
+        text: `**Trimester ${tri} (${gest.exactLabel}) Nutrition & Safety Targets (ACOG/WHO):**\n\n- **Calorie bump:** ${triInfo.extraKcal}\n- **Protein & Hydration:** ${triInfo.protein} · ${triInfo.water}\n- **Priority micronutrients:** ${triInfo.keyNutrients}\n- **Caffeine:** Keep ≤**200 mg/day** (~one 12 oz coffee).\n- **Avoid:** Raw/undercooked fish or meats, high-mercury fish (shark, swordfish, king mackerel), unpasteurized dairy/juices, and unheated deli meats.`,
         actions: [{ label: 'Open Nutrition & Prep', type: 'set_subtab', value: 'prep' }]
       };
     }
@@ -86,20 +88,20 @@ export function runBuiltInAdvisor(userText: string, state: AppState): AdvisorRes
       };
     }
 
-    if (/\b(test|scan|ultrasound|vaccine|tdap|rsv|gbs|glucose|nipt|appointment|milestone)\b/i.test(lower)) {
+    if (/\b(test|scan|ultrasound|vaccine|tdap|rsv|gbs|glucose|nipt|appointment|milestone|due date)\b/i.test(lower)) {
       const nextList =
         remaining
           .slice(0, 3)
           .map(t => `- **${t.timing}:** ${t.title}`)
           .join('\n') || '- All items in this trimester are completed!';
       return {
-        text: `**Week ${p.currentWeek} (${triInfo.title}) Clinical Overview:**\n\n- **Baby right now:** Size of a **${mile.size}** — ${mile.dev}\n- **Priority focus:** ${mile.focus}\n- **Your open ${triInfo.title} items:**\n${nextList}`,
+        text: `**${gest.exactLabel} (${triInfo.title} · ${gest.countdownLabel}) Clinical Overview:**\n\n- **Baby right now:** Size of a **${mile.size}** — ${mile.dev}\n- **Priority focus:** ${mile.focus}\n- **Your open ${triInfo.title} items:**\n${nextList}`,
         actions: []
       };
     }
 
     return {
-      text: `You're in **Week ${p.currentWeek} (${triInfo.title} · ${Math.max(0, (40 - p.currentWeek) * 7)} days to due date)**.\n\n- **Fetal milestone:** ${mile.size} — ${mile.dev}\n- **Open ${triInfo.title} tasks:** ${remaining.length} remaining\n- **Daily targets:** ${triInfo.extraKcal} · ${triInfo.water}\n\nAsk about **prenatal scans, nutrition, kick counts, hospital bag, newborn overnight shifts**, or type *"Add buy blackout curtains to T3"* to add directly to your roadmap.`,
+      text: `You're in **${gest.exactLabel} (${triInfo.title} · ${gest.countdownLabel})**.\n\n- **Fetal milestone:** ${mile.size} — ${mile.dev}\n- **Open ${triInfo.title} tasks:** ${remaining.length} remaining\n- **Daily targets:** ${triInfo.extraKcal} · ${triInfo.water}\n\nAsk about **prenatal scans, nutrition, kick counts, hospital bag, newborn overnight shifts**, or type *"Add buy blackout curtains to T3"* to add directly to your roadmap.`,
       actions: [{ label: 'Preview Post-Birth Side', type: 'switch_mode', value: 'postbirth' }]
     };
   }
@@ -290,10 +292,19 @@ export async function askAdvisor(userText: string, state: AppState): Promise<Adv
 
   const contextSummary =
     state.mode === 'pregnancy'
-      ? `Pregnancy Mode: Week ${state.pregnancy.currentWeek} (Trimester ${getTrimesterForWeek(state.pregnancy.currentWeek)}), Baby nickname: ${state.pregnancy.babyNickname}, Feeding plan: ${state.pregnancy.feedingPlan}, Kicks logged: ${state.pregnancy.kicks.length}.`
+      ? (() => {
+          const gest = computeLiveGestation(state.pregnancy.dueDate, state.pregnancy.currentWeek);
+          const dueStr = state.pregnancy.dueDate
+            ? `, Estimated Due Date: ${formatFriendlyDate(state.pregnancy.dueDate, true)} (${gest.countdownLabel})`
+            : '';
+          return `Pregnancy Mode: ${gest.exactLabel} (Trimester ${gest.trimester}${dueStr}), Baby nickname: ${state.pregnancy.babyNickname}, Feeding plan: ${state.pregnancy.feedingPlan}, Kicks logged: ${state.pregnancy.kicks.length}.`;
+        })()
       : (() => {
           const plan = computePostBirthPlan(state.postbirth);
-          return `Post-Birth Mode: Baby ${state.postbirth.baby.name}, Age ${formatAgeText(state.postbirth.baby)}, Feeding ${state.postbirth.baby.feedingType}, Reference time ${formatClock(state.postbirth.nowMins)}, Next suggested sleep ${plan.nextSleep.label} at ${formatClock(plan.nextSleep.startMins)}, Next feed ${plan.nextFeed ? formatClock(plan.nextFeed.startMins) : 'on demand'}, Wet diapers ${state.postbirth.wetDiapers}.`;
+          const dobStr = state.postbirth.baby.birthDate
+            ? ` (DOB ${formatFriendlyDate(state.postbirth.baby.birthDate, true)})`
+            : '';
+          return `Post-Birth Mode: Baby ${state.postbirth.baby.name}, Age ${formatAgeText(state.postbirth.baby)}${dobStr}, Feeding ${state.postbirth.baby.feedingType}, Reference time ${formatClock(state.postbirth.nowMins)}, Next suggested sleep ${plan.nextSleep.label} at ${formatClock(plan.nextSleep.startMins)}, Next feed ${plan.nextFeed ? formatClock(plan.nextFeed.startMins) : 'on demand'}, Wet diapers ${state.postbirth.wetDiapers}.`;
         })();
 
   const systemPrompt = `You are NurtureRhythm, a warm, mother-friendly, evidence-based maternal and pediatric advisor grounded in AAP 2022 Safe Sleep, AASM 2016 / NSF 2015 sleep totals, LEAP/NIAID allergen guidance, WHO, and ACOG/CDC prenatal guidelines. Keep answers concise, comforting, structured with short bullets, distinguish clinical consensus from cue-led wake-window estimates, and remind parents to consult their OB/pediatrician for medical concerns. Active context: ${contextSummary}`;

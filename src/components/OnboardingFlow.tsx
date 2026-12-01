@@ -1,8 +1,13 @@
 import { useRef, useState } from 'react';
-import { getTrimesterForWeek, getWeekMilestone } from '../data/pregnancyData';
+import { getWeekMilestone } from '../data/pregnancyData';
 import { triggerHaptic } from '../engine/nativeBridge';
 import { minsToTimeInput, timeInputToMins } from '../engine/scheduleEngine';
 import type { AppMode, BabyProfile, FeedingPlan, FeedingStyle } from '../types';
+import {
+  computeDueDateFromWeek,
+  computeLiveBabyAge,
+  computeLiveGestation
+} from '../utils/gestationCalendar';
 import { resizePhotoToDataUrl } from '../utils/imageResize';
 
 export interface OnboardingPayload {
@@ -11,6 +16,7 @@ export interface OnboardingPayload {
   babyName: string;
   babyPhoto: string | null;
   currentWeek: number;
+  dueDate: string | null;
   feedingPlan: FeedingPlan;
   baby: BabyProfile;
 }
@@ -21,6 +27,7 @@ interface OnboardingFlowProps {
   initialBabyName: string;
   initialPhoto: string | null;
   initialWeek: number;
+  initialDueDate?: string | null;
   initialBaby: BabyProfile;
   onComplete: (payload: OnboardingPayload) => void;
   onSkip: () => void;
@@ -32,6 +39,7 @@ export function OnboardingFlow({
   initialBabyName,
   initialPhoto,
   initialWeek,
+  initialDueDate,
   initialBaby,
   onComplete,
   onSkip
@@ -43,11 +51,17 @@ export function OnboardingFlow({
   const [babyPhoto, setBabyPhoto] = useState<string | null>(initialPhoto);
   const [photoError, setPhotoError] = useState('');
 
-  // Pregnancy fields
+  // Pregnancy fields (Exact Due Date default, with week-estimate option)
+  const [useDueDate, setUseDueDate] = useState(true);
+  const [pregDueDate, setPregDueDate] = useState<string>(
+    initialDueDate || computeDueDateFromWeek(initialWeek || 24)
+  );
   const [currentWeek, setCurrentWeek] = useState(initialWeek || 24);
   const [feedingPlan, setFeedingPlan] = useState<FeedingPlan>('combo');
 
-  // Post-birth fields
+  // Post-birth fields (Exact Birth Date + optional Original Due Date, or manual age)
+  const [birthDate, setBirthDate] = useState<string>(initialBaby.birthDate || '');
+  const [babyDueDate, setBabyDueDate] = useState<string>(initialBaby.dueDate || '');
   const [months, setMonths] = useState(initialBaby.months);
   const [weeks, setWeeks] = useState(initialBaby.weeks);
   const [preemieWeeks, setPreemieWeeks] = useState(initialBaby.preemieWeeks);
@@ -77,22 +91,36 @@ export function OnboardingFlow({
     }
   };
 
+  const liveGest = computeLiveGestation(useDueDate ? pregDueDate : null, currentWeek);
+  const liveBaby = computeLiveBabyAge(birthDate || null, babyDueDate || null);
+
   const handleFinish = () => {
     void triggerHaptic('medium');
     const cleanBaby = babyName.trim() || 'Baby';
     const cleanParent = parentName.trim() || 'Mama';
+    const effectivePregWeek = Math.max(4, Math.min(41, liveGest.week));
+    const finalMonths = liveBaby ? liveBaby.months : Math.max(0, Math.min(24, months));
+    const finalWeeks = liveBaby ? liveBaby.weeks : Math.max(0, Math.min(3, weeks));
+    const finalPreemie =
+      liveBaby && liveBaby.autoPreemieWeeks !== null
+        ? liveBaby.autoPreemieWeeks
+        : Math.max(0, Math.min(16, preemieWeeks));
+
     onComplete({
       mode,
       parentName: cleanParent,
       babyName: cleanBaby,
       babyPhoto,
-      currentWeek: Math.max(4, Math.min(41, currentWeek)),
+      currentWeek: effectivePregWeek,
+      dueDate: useDueDate && pregDueDate ? pregDueDate : null,
       feedingPlan,
       baby: {
         name: cleanBaby,
-        months: Math.max(0, Math.min(24, months)),
-        weeks: Math.max(0, Math.min(3, weeks)),
-        preemieWeeks: Math.max(0, Math.min(16, preemieWeeks)),
+        birthDate: birthDate || null,
+        dueDate: babyDueDate || null,
+        months: finalMonths,
+        weeks: finalWeeks,
+        preemieWeeks: finalPreemie,
         wakeTimeMins: timeInputToMins(wakeTime),
         feedingType,
         startedSolids
@@ -101,8 +129,9 @@ export function OnboardingFlow({
   };
 
   const previewAvatar =
-    babyPhoto || (mode === 'pregnancy' ? `${baseUrl}illustrations/pregnancy-bloom.jpg` : `${baseUrl}illustrations/nap-moon.jpg`);
-  const milestone = getWeekMilestone(currentWeek);
+    babyPhoto ||
+    (mode === 'pregnancy' ? `${baseUrl}illustrations/pregnancy-bloom.jpg` : `${baseUrl}illustrations/nap-moon.jpg`);
+  const milestone = getWeekMilestone(liveGest.week);
 
   return (
     <div className="onboarding-backdrop" role="dialog" aria-modal="true" aria-labelledby="onboard-heading">
@@ -154,7 +183,7 @@ export function OnboardingFlow({
                     <span className="badge badge-success">Free All 3 Trimesters</span>
                   </div>
                   <span className="muted">
-                    Week-by-week milestones, gentle checklists, nutrition, kick counter &amp; birth prep.
+                    Live due-date countdown, week-by-week milestones, nutrition, kick counter &amp; birth prep.
                   </span>
                 </div>
               </button>
@@ -178,7 +207,12 @@ export function OnboardingFlow({
               </button>
             </div>
 
-            <button type="button" className="btn btn-primary" style={{ width: '100%', padding: '12px 18px' }} onClick={() => setStep(2)}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ width: '100%', padding: '12px 18px' }}
+              onClick={() => setStep(2)}
+            >
               Continue →
             </button>
           </div>
@@ -197,7 +231,6 @@ export function OnboardingFlow({
               </p>
             </div>
 
-            {/* Photo Upload Circle */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
               <div className="photo-ring">
                 <img src={previewAvatar} alt="Baby preview" className="photo-ring-img" />
@@ -238,12 +271,9 @@ export function OnboardingFlow({
                   </button>
                 ))}
               </div>
-              {photoError && (
-                <span style={{ color: 'var(--error)', fontSize: 12 }}>{photoError}</span>
-              )}
+              {photoError && <span style={{ color: 'var(--error)', fontSize: 12 }}>{photoError}</span>}
             </div>
 
-            {/* Name Inputs */}
             <div className="grid-2">
               <div className="field">
                 <label htmlFor="onboard-baby-name">
@@ -282,7 +312,7 @@ export function OnboardingFlow({
           </div>
         )}
 
-        {/* STEP 3: Stage-Specific Details */}
+        {/* STEP 3: Stage-Specific Live Dates */}
         {step === 3 && (
           <div className="stack-lg">
             <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
@@ -292,30 +322,78 @@ export function OnboardingFlow({
               </h2>
               <p className="muted" style={{ maxWidth: 400 }}>
                 {mode === 'pregnancy'
-                  ? 'Set your current week so milestones and nutrition match.'
-                  : 'Tell us age & feeding style so nap and feed windows calibrate right away.'}
+                  ? 'Enter your due date so exact weeks & days update live automatically.'
+                  : 'Enter birth date (or age) & feeding style so nap windows calibrate live.'}
               </p>
             </div>
 
             {mode === 'pregnancy' ? (
               <div className="stack-md">
-                <div className="card card-pad stack-sm" style={{ background: 'var(--surface-subtle)' }}>
-                  <div className="row-between">
-                    <label htmlFor="onboard-week" style={{ fontWeight: 600 }}>
-                      Current Week: <span className="tabular">Week {currentWeek} (Trimester {getTrimesterForWeek(currentWeek)})</span>
-                    </label>
-                    <span className="muted tabular">{Math.max(0, (40 - currentWeek) * 7)} days to go</span>
+                {useDueDate ? (
+                  <div className="field">
+                    <div className="row-between">
+                      <label htmlFor="onboard-duedate" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-muted)' }}>
+                        Estimated Due Date (EDD)
+                      </label>
+                      <button
+                        type="button"
+                        className="btn-link"
+                        style={{ fontSize: 12 }}
+                        onClick={() => setUseDueDate(false)}
+                      >
+                        Estimate by week instead
+                      </button>
+                    </div>
+                    <input
+                      id="onboard-duedate"
+                      className="input tabular"
+                      type="date"
+                      value={pregDueDate}
+                      onChange={e => setPregDueDate(e.target.value)}
+                    />
                   </div>
-                  <input
-                    id="onboard-week"
-                    className="range-input"
-                    type="range"
-                    min={4}
-                    max={41}
-                    value={currentWeek}
-                    onChange={e => setCurrentWeek(parseInt(e.target.value, 10))}
-                  />
-                  <p className="muted">Size of a <strong>{milestone.size}</strong> — {milestone.dev}</p>
+                ) : (
+                  <div className="stack-sm">
+                    <div className="row-between">
+                      <label htmlFor="onboard-week" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-muted)' }}>
+                        Rough Gestational Week
+                      </label>
+                      <button
+                        type="button"
+                        className="btn-link"
+                        style={{ fontSize: 12 }}
+                        onClick={() => {
+                          setPregDueDate(computeDueDateFromWeek(currentWeek));
+                          setUseDueDate(true);
+                        }}
+                      >
+                        Use exact Due Date instead
+                      </button>
+                    </div>
+                    <input
+                      id="onboard-week"
+                      className="range-input"
+                      type="range"
+                      min={4}
+                      max={41}
+                      value={currentWeek}
+                      onChange={e => setCurrentWeek(parseInt(e.target.value, 10))}
+                    />
+                  </div>
+                )}
+
+                <div className="tile tile-preg stack-sm" style={{ padding: '14px 16px' }}>
+                  <div className="row-between">
+                    <strong className="tabular" style={{ fontSize: 14 }}>
+                      {liveGest.exactLabel} · Trimester {liveGest.trimester}
+                    </strong>
+                    <span className="tabular" style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.85 }}>
+                      {liveGest.countdownLabel}
+                    </span>
+                  </div>
+                  <p style={{ fontSize: 12.5, opacity: 0.88 }}>
+                    Size of a <strong>{milestone.size}</strong> — {milestone.dev}
+                  </p>
                 </div>
 
                 <div className="field">
@@ -335,44 +413,87 @@ export function OnboardingFlow({
               </div>
             ) : (
               <div className="stack-md">
-                <div className="grid-3-compact">
+                <div className="grid-2">
                   <div className="field">
-                    <label htmlFor="onboard-mo">Months (0–24)</label>
+                    <label htmlFor="onboard-dob">Baby's Birth Date (Live Age)</label>
                     <input
-                      id="onboard-mo"
+                      id="onboard-dob"
                       className="input tabular"
-                      type="number"
-                      min={0}
-                      max={24}
-                      value={months}
-                      onChange={e => setMonths(parseInt(e.target.value, 10) || 0)}
+                      type="date"
+                      value={birthDate}
+                      onChange={e => setBirthDate(e.target.value)}
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="onboard-wk">Extra Weeks</label>
+                    <label htmlFor="onboard-orig-due">Original Due Date (Optional / Preemie)</label>
                     <input
-                      id="onboard-wk"
+                      id="onboard-orig-due"
                       className="input tabular"
-                      type="number"
-                      min={0}
-                      max={3}
-                      value={weeks}
-                      onChange={e => setWeeks(parseInt(e.target.value, 10) || 0)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="onboard-pre">Preemie Wks</label>
-                    <input
-                      id="onboard-pre"
-                      className="input tabular"
-                      type="number"
-                      min={0}
-                      max={16}
-                      value={preemieWeeks}
-                      onChange={e => setPreemieWeeks(parseInt(e.target.value, 10) || 0)}
+                      type="date"
+                      value={babyDueDate}
+                      onChange={e => setBabyDueDate(e.target.value)}
                     />
                   </div>
                 </div>
+
+                {liveBaby ? (
+                  <div className="row-between" style={{ padding: '10px 14px', borderRadius: 14, background: 'var(--tile-sleep-bg)', color: 'var(--tile-sleep-ink)', fontSize: 12.5 }}>
+                    <span className="tabular" style={{ fontWeight: 700 }}>
+                      ● Live Age: {liveBaby.months}m {liveBaby.weeks}w {liveBaby.extraDays}d
+                      {liveBaby.autoPreemieWeeks ? ` · ${liveBaby.autoPreemieWeeks}w preemie adjusted` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-link"
+                      style={{ fontSize: 12 }}
+                      onClick={() => {
+                        setBirthDate('');
+                        setBabyDueDate('');
+                      }}
+                    >
+                      Enter manually
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid-3-compact">
+                    <div className="field">
+                      <label htmlFor="onboard-mo">Months (0–24)</label>
+                      <input
+                        id="onboard-mo"
+                        className="input tabular"
+                        type="number"
+                        min={0}
+                        max={24}
+                        value={months}
+                        onChange={e => setMonths(parseInt(e.target.value, 10) || 0)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="onboard-wk">Extra Weeks</label>
+                      <input
+                        id="onboard-wk"
+                        className="input tabular"
+                        type="number"
+                        min={0}
+                        max={3}
+                        value={weeks}
+                        onChange={e => setWeeks(parseInt(e.target.value, 10) || 0)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="onboard-pre">Preemie Wks</label>
+                      <input
+                        id="onboard-pre"
+                        className="input tabular"
+                        type="number"
+                        min={0}
+                        max={16}
+                        value={preemieWeeks}
+                        onChange={e => setPreemieWeeks(parseInt(e.target.value, 10) || 0)}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid-2">
                   <div className="field">
@@ -415,7 +536,13 @@ export function OnboardingFlow({
               <button type="button" className="btn" onClick={() => setStep(2)}>
                 ← Back
               </button>
-              <button id="onboard-finish-btn" type="button" className="btn btn-primary" style={{ padding: '11px 20px' }} onClick={handleFinish}>
+              <button
+                id="onboard-finish-btn"
+                type="button"
+                className="btn btn-primary"
+                style={{ padding: '11px 20px' }}
+                onClick={handleFinish}
+              >
                 Start {babyName.trim() || 'Baby'}'s Plan →
               </button>
             </div>
