@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AIChatPanel } from './components/AIChatPanel';
+import { FamilySyncModal } from './components/FamilySyncModal';
 import { Header } from './components/Header';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { ActionModal, ProfileModal, SummaryModal } from './components/Modals';
@@ -9,6 +10,17 @@ import { PregnancySide } from './components/PregnancySide';
 import { PricingModal } from './components/PricingModal';
 import { DEFAULT_HOSPITAL_BAG, DEFAULT_TRIMESTER_TASKS, getTrimesterForWeek } from './data/pregnancyData';
 import { askAdvisor, getDefaultLLMConfig } from './engine/aiAdvisor';
+import {
+  extractSnapshot,
+  fetchLatestFamilySnapshot,
+  getDefaultSyncConfig,
+  getDeviceId,
+  getSyncStateFingerprint,
+  mergeSnapshotIntoState,
+  normalizeRoomCode,
+  publishFamilySnapshot,
+  subscribeFamilyStream
+} from './engine/familySync';
 import { syncNativeStatusBar, triggerHaptic } from './engine/nativeBridge';
 import { buildSampleLogs, buildVisitSummary, formatClock } from './engine/scheduleEngine';
 import type {
@@ -17,10 +29,12 @@ import type {
   BabyProfile,
   ChatAction,
   CueModeId,
+  LogEntry,
   LogEventType,
   PostBirthSubTab,
   PregnancySubTab,
-  ScheduleItem
+  ScheduleItem,
+  SyncProvider
 } from './types';
 
 const STORAGE_KEY = 'nurturerhythm_mobile_v3';
@@ -31,8 +45,28 @@ const DEFAULT_TRIED_FOODS = {
   egg: { tried: true, reaction: 'none' as const }
 };
 
+function getCurrentLocalMins(): number {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+function buildFreshDayLogs(baby: BabyProfile, nowMins: number): LogEntry[] {
+  if (nowMins >= baby.wakeTimeMins) {
+    return [
+      {
+        id: `log-wake-${Date.now()}`,
+        type: 'wake',
+        startMins: baby.wakeTimeMins,
+        endMins: baby.wakeTimeMins,
+        detail: 'Morning wake-up'
+      }
+    ];
+  }
+  return [];
+}
+
 function createInitialState(): AppState {
-  const defaultNow = 11 * 60 + 15; // 11:15 AM
+  const liveNow = getCurrentLocalMins();
   const baby: BabyProfile = {
     name: 'Maya',
     months: 6,
@@ -45,6 +79,7 @@ function createInitialState(): AppState {
 
   return {
     hasOnboarded: false,
+    updatedAt: Date.now(),
     parentName: 'Mama',
     babyPhoto: null,
     theme: 'light',
@@ -64,11 +99,13 @@ function createInitialState(): AppState {
     },
     postbirth: {
       baby,
-      nowMins: defaultNow,
+      nowMins: liveNow,
+      liveClock: true,
+      isSampleData: true,
       cueMode: 'normal',
       wetDiapers: 3,
       dirtyDiapers: 1,
-      logs: buildSampleLogs(baby, defaultNow),
+      logs: buildSampleLogs(baby, Math.max(liveNow, 675)),
       activeNapStartMs: null,
       activeNapAccumulatedSec: 0,
       activeNapPaused: false,
@@ -83,19 +120,27 @@ function createInitialState(): AppState {
         actions: [{ label: 'Visit Pregnancy Mode', type: 'switch_mode', value: 'pregnancy' }]
       }
     ],
-    llmConfig: getDefaultLLMConfig()
+    llmConfig: getDefaultLLMConfig(),
+    familySync: getDefaultSyncConfig()
   };
 }
 
 function loadInitialState(): AppState {
   const defaultLLM = getDefaultLLMConfig();
+  const defaultSync = getDefaultSyncConfig();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AppState;
       const savedLLM = parsed.llmConfig || defaultLLM;
+      const useLiveClock = parsed.postbirth.liveClock ?? true;
+      const looksLikeSample =
+        parsed.postbirth.isSampleData ??
+        (parsed.postbirth.logs.length > 1 && parsed.postbirth.logs.every(l => /^log-\d{1,2}$/.test(l.id)));
+
       return {
         ...parsed,
+        updatedAt: parsed.updatedAt || Date.now(),
         theme: parsed.theme === 'dark' ? 'dark' : 'light',
         hasOnboarded: parsed.hasOnboarded ?? true,
         parentName: parsed.parentName || 'Mama',
@@ -104,8 +149,14 @@ function loadInitialState(): AppState {
           savedLLM.provider === 'builtin' && defaultLLM.provider === 'hosted'
             ? defaultLLM
             : savedLLM,
+        familySync: parsed.familySync
+          ? { ...defaultSync, ...parsed.familySync }
+          : defaultSync,
         postbirth: {
           ...parsed.postbirth,
+          liveClock: useLiveClock,
+          nowMins: useLiveClock ? getCurrentLocalMins() : parsed.postbirth.nowMins,
+          isSampleData: looksLikeSample,
           activeNapStartMs: parsed.postbirth.activeNapStartMs ?? null,
           activeNapAccumulatedSec: parsed.postbirth.activeNapAccumulatedSec ?? 0,
           activeNapPaused: parsed.postbirth.activeNapPaused ?? false,
@@ -135,6 +186,8 @@ function checkIsStandalone(): boolean {
 export default function App() {
   const [state, setState] = useState<AppState>(loadInitialState);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [syncConnected, setSyncConnected] = useState(false);
   const [pricingOpen, setPricingOpen] = useState(false);
   const [actionOpen, setActionOpen] = useState(false);
   const [defaultLogType, setDefaultLogType] = useState<LogEventType>('feed');
@@ -143,6 +196,11 @@ export default function App() {
   const [deferredInstall, setDeferredInstall] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState<boolean>(checkIsStandalone);
 
+  const isApplyingRemoteRef = useRef(false);
+  const lastPublishedFingerprintRef = useRef<string>('');
+  const latestAppliedTimestampRef = useRef<number>(state.updatedAt || 0);
+
+  // Sync theme attribute & fullscreen PWA status bar color
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.theme);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -152,6 +210,7 @@ export default function App() {
     void syncNativeStatusBar(state.theme);
   }, [state.theme]);
 
+  // PWA install prompt listener
   useEffect(() => {
     const onPrompt = (e: Event) => {
       e.preventDefault();
@@ -169,6 +228,34 @@ export default function App() {
     };
   }, []);
 
+  // #2: Live Local Wall Clock — keep nowMins synced to device clock every 15s & on wake
+  useEffect(() => {
+    if (state.postbirth.liveClock === false) return;
+
+    const syncClock = () => {
+      const current = getCurrentLocalMins();
+      setState(s => {
+        if (s.postbirth.liveClock === false || s.postbirth.nowMins === current) return s;
+        return {
+          ...s,
+          postbirth: { ...s.postbirth, nowMins: current }
+        };
+      });
+    };
+
+    syncClock();
+    const timerId = window.setInterval(syncClock, 15_000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') syncClock();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(timerId);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [state.postbirth.liveClock]);
+
+  // Persist state locally
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -177,6 +264,145 @@ export default function App() {
     }
   }, [state]);
 
+  // #3: Auto-join Family Sync room if opened via ?room=XXXX-XXXX invite link
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const invitedRoom = params.get('room');
+    if (!invitedRoom) return;
+
+    const cleanCode = normalizeRoomCode(invitedRoom);
+    params.delete('room');
+    const cleanSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+
+    if (cleanCode.replace(/-/g, '').length >= 6) {
+      void (async () => {
+        const cfg = {
+          ...(state.familySync || getDefaultSyncConfig()),
+          enabled: true,
+          roomCode: cleanCode
+        };
+        const latest = await fetchLatestFamilySnapshot(cfg);
+        isApplyingRemoteRef.current = true;
+        setState(prev => {
+          const withSync: AppState = { ...prev, hasOnboarded: true, familySync: cfg };
+          if (latest) {
+            latestAppliedTimestampRef.current = latest.updatedAt;
+            const merged = mergeSnapshotIntoState(withSync, latest);
+            lastPublishedFingerprintRef.current = getSyncStateFingerprint(merged);
+            return merged;
+          }
+          return withSync;
+        });
+        window.setTimeout(() => {
+          isApplyingRemoteRef.current = false;
+        }, 120);
+        setSyncOpen(true);
+      })();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // #3: Subscribe to real-time E2EE Family Sync stream & wake catch-up
+  const syncEnabledFlag = Boolean(state.familySync?.enabled);
+  const syncRoomCode = (state.familySync?.roomCode || '').trim();
+  const syncProvider = state.familySync?.provider || 'relay';
+  const syncSupaUrl = state.familySync?.supabaseUrl || '';
+  const syncSupaKey = state.familySync?.supabaseAnonKey || '';
+
+  useEffect(() => {
+    if (!syncEnabledFlag || !syncRoomCode) {
+      return;
+    }
+
+    const streamCfg = {
+      enabled: true,
+      roomCode: syncRoomCode,
+      provider: syncProvider,
+      supabaseUrl: syncSupaUrl,
+      supabaseAnonKey: syncSupaKey
+    };
+
+    let cleanup: (() => void) | null = null;
+    let active = true;
+    const myDeviceId = getDeviceId();
+
+    const applyIncoming = (snap: ReturnType<typeof extractSnapshot>) => {
+      if (!active) return;
+      if (snap.senderId === myDeviceId) return;
+      if (snap.updatedAt <= latestAppliedTimestampRef.current) return;
+
+      latestAppliedTimestampRef.current = snap.updatedAt;
+      isApplyingRemoteRef.current = true;
+      setState(prev => {
+        const merged = mergeSnapshotIntoState(prev, snap);
+        lastPublishedFingerprintRef.current = getSyncStateFingerprint(merged);
+        return merged;
+      });
+      window.setTimeout(() => {
+        isApplyingRemoteRef.current = false;
+      }, 120);
+    };
+
+    void subscribeFamilyStream(streamCfg, applyIncoming, connected => {
+      if (active) setSyncConnected(connected);
+    }).then(unsub => {
+      if (active) cleanup = unsub;
+      else unsub();
+    });
+
+    const onWakeCatchUp = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchLatestFamilySnapshot(streamCfg).then(snap => {
+          if (snap) applyIncoming(snap);
+        });
+      }
+    };
+    document.addEventListener('visibilitychange', onWakeCatchUp);
+
+    return () => {
+      active = false;
+      cleanup?.();
+      document.removeEventListener('visibilitychange', onWakeCatchUp);
+    };
+  }, [syncEnabledFlag, syncRoomCode, syncProvider, syncSupaUrl, syncSupaKey]);
+
+  // #3: Debounced push when shared family state changes locally
+  const syncFingerprint = getSyncStateFingerprint(state);
+  useEffect(() => {
+    const cfg = state.familySync;
+    if (!cfg?.enabled || !cfg.roomCode.trim()) return;
+    if (isApplyingRemoteRef.current) return;
+    if (syncFingerprint === lastPublishedFingerprintRef.current) return;
+
+    const timer = window.setTimeout(async () => {
+      const nowTs = Date.now();
+      latestAppliedTimestampRef.current = Math.max(latestAppliedTimestampRef.current, nowTs);
+      lastPublishedFingerprintRef.current = syncFingerprint;
+      const snap = extractSnapshot(state, nowTs);
+      const ok = await publishFamilySnapshot(snap, cfg);
+      if (ok) {
+        setState(prev =>
+          prev.familySync
+            ? {
+                ...prev,
+                updatedAt: nowTs,
+                familySync: {
+                  ...prev.familySync,
+                  lastSyncedAt: nowTs,
+                  lastSyncedBy: prev.parentName
+                }
+              }
+            : prev
+        );
+      }
+    }, 650);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncFingerprint, state.familySync?.enabled, state.familySync?.roomCode]);
+
   const setMode = (mode: AppMode) =>
     setState(s => ({
       ...s,
@@ -184,6 +410,64 @@ export default function App() {
       pregnancyTab: mode === 'pregnancy' ? 'roadmap' : s.pregnancyTab,
       postBirthTab: mode === 'postbirth' ? 'plan' : s.postBirthTab
     }));
+
+  const handleStopAndSaveNap = () => {
+    setState(s => {
+      const pb = s.postbirth;
+      const addSec =
+        !pb.activeNapPaused && pb.activeNapStartMs !== null
+          ? Math.max(0, Math.floor((Date.now() - pb.activeNapStartMs) / 1000))
+          : 0;
+      const totalMins = Math.max(1, Math.round((pb.activeNapAccumulatedSec + addSec) / 60));
+      const useLive = pb.liveClock !== false;
+      const endM = useLive ? getCurrentLocalMins() : Math.min(1439, pb.nowMins + totalMins);
+      const startM = useLive ? Math.max(0, endM - totalMins) : pb.nowMins;
+
+      return {
+        ...s,
+        postbirth: {
+          ...pb,
+          isSampleData: false,
+          nowMins: endM,
+          activeNapStartMs: null,
+          activeNapAccumulatedSec: 0,
+          activeNapPaused: false,
+          logs: [
+            ...pb.logs.filter(l => !pb.isSampleData || l.type === 'wake'),
+            {
+              id: `log-nap-${Date.now()}`,
+              type: 'nap' as const,
+              startMins: startM,
+              endMins: endM,
+              detail: `${totalMins}m nap`
+            }
+          ].sort((a, b) => a.startMins - b.startMins)
+        }
+      };
+    });
+  };
+
+  const handleStartFreshDay = () => {
+    void triggerHaptic('light');
+    setState(s => {
+      const nowM = s.postbirth.liveClock !== false ? getCurrentLocalMins() : s.postbirth.nowMins;
+      return {
+        ...s,
+        postbirth: {
+          ...s.postbirth,
+          nowMins: nowM,
+          isSampleData: false,
+          cueMode: 'normal',
+          wetDiapers: 0,
+          dirtyDiapers: 0,
+          activeNapStartMs: null,
+          activeNapAccumulatedSec: 0,
+          activeNapPaused: false,
+          logs: buildFreshDayLogs(s.postbirth.baby, nowM)
+        }
+      };
+    });
+  };
 
   const handleSendChat = async (rawText: string) => {
     const text = rawText.trim();
@@ -229,21 +513,28 @@ export default function App() {
         };
       }
       if (result.mutation?.addLog) {
+        const baseLogs = next.postbirth.isSampleData
+          ? next.postbirth.logs.filter(l => l.type === 'wake')
+          : next.postbirth.logs;
         next = {
           ...next,
           postbirth: {
             ...next.postbirth,
-            logs: [...next.postbirth.logs, result.mutation.addLog].sort((a, b) => a.startMins - b.startMins)
+            isSampleData: false,
+            logs: [...baseLogs, result.mutation.addLog].sort((a, b) => a.startMins - b.startMins)
           }
         };
       }
       if (result.mutation?.incDiaper) {
+        const baseWet = next.postbirth.isSampleData ? 0 : next.postbirth.wetDiapers;
+        const baseDirty = next.postbirth.isSampleData ? 0 : next.postbirth.dirtyDiapers;
         next = {
           ...next,
           postbirth: {
             ...next.postbirth,
-            wetDiapers: next.postbirth.wetDiapers + (result.mutation.incDiaper === 'wet' ? 1 : 0),
-            dirtyDiapers: next.postbirth.dirtyDiapers + (result.mutation.incDiaper === 'dirty' ? 1 : 0)
+            isSampleData: false,
+            wetDiapers: baseWet + (result.mutation.incDiaper === 'wet' ? 1 : 0),
+            dirtyDiapers: baseDirty + (result.mutation.incDiaper === 'dirty' ? 1 : 0)
           }
         };
       }
@@ -264,18 +555,21 @@ export default function App() {
             ? Math.max(0, Math.floor((Date.now() - pb.activeNapStartMs) / 1000))
             : 0;
         const totalMins = Math.max(1, Math.round((pb.activeNapAccumulatedSec + extraSec) / 60));
-        const startM = pb.nowMins;
-        const endM = Math.min(1439, startM + totalMins);
+        const useLive = pb.liveClock !== false;
+        const endM = useLive ? getCurrentLocalMins() : Math.min(1439, pb.nowMins + totalMins);
+        const startM = useLive ? Math.max(0, endM - totalMins) : pb.nowMins;
+
         next = {
           ...next,
           postbirth: {
             ...pb,
+            isSampleData: false,
             nowMins: endM,
             activeNapStartMs: null,
             activeNapAccumulatedSec: 0,
             activeNapPaused: false,
             logs: [
-              ...pb.logs,
+              ...pb.logs.filter(l => !pb.isSampleData || l.type === 'wake'),
               {
                 id: `log-nap-${Date.now()}`,
                 type: 'nap' as const,
@@ -311,52 +605,29 @@ export default function App() {
       const cleanName = s.pregnancy.babyNickname.replace(/^Baby\s+/i, '').trim() || 'Baby';
       const carriedFeeding =
         s.pregnancy.feedingPlan === 'undecided' ? s.postbirth.baby.feedingType : s.pregnancy.feedingPlan;
+      const nowM = getCurrentLocalMins();
+      const updatedBaby = { ...s.postbirth.baby, name: cleanName, feedingType: carriedFeeding };
       return {
         ...s,
         mode: 'postbirth',
         postBirthTab: 'plan',
         postbirth: {
           ...s.postbirth,
-          baby: { ...s.postbirth.baby, name: cleanName, feedingType: carriedFeeding }
-        }
-      };
-    });
-  };
-
-  const handleStopAndSaveNap = () => {
-    setState(s => {
-      const pb = s.postbirth;
-      const addSec =
-        !pb.activeNapPaused && pb.activeNapStartMs !== null
-          ? Math.max(0, Math.floor((Date.now() - pb.activeNapStartMs) / 1000))
-          : 0;
-      const totalMins = Math.max(1, Math.round((pb.activeNapAccumulatedSec + addSec) / 60));
-      const startM = pb.nowMins;
-      const endM = Math.min(1439, startM + totalMins);
-      return {
-        ...s,
-        postbirth: {
-          ...pb,
-          nowMins: endM,
-          activeNapStartMs: null,
-          activeNapAccumulatedSec: 0,
-          activeNapPaused: false,
-          logs: [
-            ...pb.logs,
-            {
-              id: `log-nap-${Date.now()}`,
-              type: 'nap' as const,
-              startMins: startM,
-              endMins: endM,
-              detail: `${totalMins}m nap`
-            }
-          ].sort((a, b) => a.startMins - b.startMins)
+          nowMins: nowM,
+          liveClock: true,
+          isSampleData: false,
+          wetDiapers: 0,
+          dirtyDiapers: 0,
+          baby: updatedBaby,
+          logs: buildFreshDayLogs(updatedBaby, nowM)
         }
       };
     });
   };
 
   const activeSubTab = state.mode === 'pregnancy' ? state.pregnancyTab : state.postBirthTab;
+  const syncCfg = state.familySync || getDefaultSyncConfig();
+  const liveSyncConnected = Boolean(syncCfg.enabled && syncCfg.roomCode) && syncConnected;
 
   return (
     <div className="app-shell">
@@ -367,9 +638,12 @@ export default function App() {
         babyPhoto={state.babyPhoto}
         pregnancy={state.pregnancy}
         postbirth={state.postbirth}
+        syncEnabled={Boolean(syncCfg.enabled && syncCfg.roomCode)}
+        syncConnected={liveSyncConnected}
         onModeChange={setMode}
         onToggleTheme={() => setState(s => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))}
         onOpenProfile={() => setProfileOpen(true)}
+        onOpenSync={() => setSyncOpen(true)}
         onOpenPricing={() => setPricingOpen(true)}
       />
 
@@ -422,6 +696,9 @@ export default function App() {
           </div>
 
           <div className="row-wrap">
+            <button type="button" className="btn btn-ghost" onClick={() => setSyncOpen(true)}>
+              {syncCfg.enabled && syncCfg.roomCode ? `● Sync (${syncCfg.roomCode})` : '⇄ Family Sync'}
+            </button>
             <button type="button" className="btn btn-ghost" onClick={() => setSummaryOpen(true)}>
               Doctor Notes
             </button>
@@ -538,14 +815,22 @@ export default function App() {
               onSelectTab={tab => setState(s => ({ ...s, postBirthTab: tab }))}
               onChangeCue={cue => setState(s => ({ ...s, postbirth: { ...s.postbirth, cueMode: cue } }))}
               onIncDiaper={kind =>
-                setState(s => ({
-                  ...s,
-                  postbirth: {
-                    ...s.postbirth,
-                    wetDiapers: s.postbirth.wetDiapers + (kind === 'wet' ? 1 : 0),
-                    dirtyDiapers: s.postbirth.dirtyDiapers + (kind === 'dirty' ? 1 : 0)
-                  }
-                }))
+                setState(s => {
+                  const baseWet = s.postbirth.isSampleData ? 0 : s.postbirth.wetDiapers;
+                  const baseDirty = s.postbirth.isSampleData ? 0 : s.postbirth.dirtyDiapers;
+                  return {
+                    ...s,
+                    postbirth: {
+                      ...s.postbirth,
+                      isSampleData: false,
+                      logs: s.postbirth.isSampleData
+                        ? s.postbirth.logs.filter(l => l.type === 'wake')
+                        : s.postbirth.logs,
+                      wetDiapers: baseWet + (kind === 'wet' ? 1 : 0),
+                      dirtyDiapers: baseDirty + (kind === 'dirty' ? 1 : 0)
+                    }
+                  };
+                })
               }
               onOpenLog={type => {
                 setDefaultLogType(type);
@@ -556,8 +841,9 @@ export default function App() {
                   ...s,
                   postbirth: {
                     ...s.postbirth,
+                    isSampleData: false,
                     logs: [
-                      ...s.postbirth.logs,
+                      ...(s.postbirth.isSampleData ? s.postbirth.logs.filter(l => l.type === 'wake') : s.postbirth.logs),
                       {
                         id: `log-${Date.now()}`,
                         type: item.type === 'bedtime' ? 'nap' : item.type,
@@ -572,7 +858,11 @@ export default function App() {
               onDeleteLog={id =>
                 setState(s => ({
                   ...s,
-                  postbirth: { ...s.postbirth, logs: s.postbirth.logs.filter(l => l.id !== id) }
+                  postbirth: {
+                    ...s.postbirth,
+                    isSampleData: false,
+                    logs: s.postbirth.logs.filter(l => l.id !== id)
+                  }
                 }))
               }
               onResetSample={() =>
@@ -580,11 +870,13 @@ export default function App() {
                   ...s,
                   postbirth: {
                     ...s.postbirth,
+                    isSampleData: true,
                     cueMode: 'normal',
-                    logs: buildSampleLogs(s.postbirth.baby, s.postbirth.nowMins)
+                    logs: buildSampleLogs(s.postbirth.baby, Math.max(s.postbirth.nowMins, 675))
                   }
                 }))
               }
+              onStartFreshDay={handleStartFreshDay}
               onStartNapTimer={() =>
                 setState(s => ({
                   ...s,
@@ -666,6 +958,107 @@ export default function App() {
         </main>
       </div>
 
+      {syncOpen && (
+        <FamilySyncModal
+          babyName={state.mode === 'pregnancy' ? state.pregnancy.babyNickname : state.postbirth.baby.name}
+          syncConfig={syncCfg}
+          isLiveConnected={liveSyncConnected}
+          onClose={() => setSyncOpen(false)}
+          onStartNewRoom={async (code, provider: SyncProvider, supabaseUrl, supabaseAnonKey) => {
+            const nowTs = Date.now();
+            const nextCfg = {
+              enabled: true,
+              roomCode: code,
+              provider,
+              supabaseUrl,
+              supabaseAnonKey,
+              lastSyncedAt: nowTs,
+              lastSyncedBy: state.parentName
+            };
+            const nextState: AppState = { ...state, updatedAt: nowTs, familySync: nextCfg };
+            latestAppliedTimestampRef.current = nowTs;
+            lastPublishedFingerprintRef.current = getSyncStateFingerprint(nextState);
+            setState(nextState);
+            const snap = extractSnapshot(nextState, nowTs);
+            await publishFamilySnapshot(snap, nextCfg);
+          }}
+          onJoinRoom={async (code, provider: SyncProvider, supabaseUrl, supabaseAnonKey) => {
+            const nextCfg = {
+              enabled: true,
+              roomCode: code,
+              provider,
+              supabaseUrl,
+              supabaseAnonKey,
+              lastSyncedAt: Date.now(),
+              lastSyncedBy: state.parentName
+            };
+            const latest = await fetchLatestFamilySnapshot(nextCfg);
+            if (latest) {
+              isApplyingRemoteRef.current = true;
+              latestAppliedTimestampRef.current = latest.updatedAt;
+              setState(prev => {
+                const merged = mergeSnapshotIntoState({ ...prev, familySync: nextCfg }, latest);
+                lastPublishedFingerprintRef.current = getSyncStateFingerprint(merged);
+                return merged;
+              });
+              window.setTimeout(() => {
+                isApplyingRemoteRef.current = false;
+              }, 120);
+              return true;
+            }
+            const nowTs = Date.now();
+            const nextState: AppState = { ...state, updatedAt: nowTs, familySync: nextCfg };
+            latestAppliedTimestampRef.current = nowTs;
+            lastPublishedFingerprintRef.current = getSyncStateFingerprint(nextState);
+            setState(nextState);
+            await publishFamilySnapshot(extractSnapshot(nextState, nowTs), nextCfg);
+            return false;
+          }}
+          onSyncNow={async () => {
+            if (!syncCfg.enabled || !syncCfg.roomCode) return;
+            const remote = await fetchLatestFamilySnapshot(syncCfg);
+            if (remote && remote.updatedAt > latestAppliedTimestampRef.current) {
+              isApplyingRemoteRef.current = true;
+              latestAppliedTimestampRef.current = remote.updatedAt;
+              setState(prev => {
+                const merged = mergeSnapshotIntoState(prev, remote);
+                lastPublishedFingerprintRef.current = getSyncStateFingerprint(merged);
+                return merged;
+              });
+              window.setTimeout(() => {
+                isApplyingRemoteRef.current = false;
+              }, 120);
+            } else {
+              const nowTs = Date.now();
+              latestAppliedTimestampRef.current = nowTs;
+              const snap = extractSnapshot(state, nowTs);
+              await publishFamilySnapshot(snap, syncCfg);
+              setState(prev =>
+                prev.familySync
+                  ? {
+                      ...prev,
+                      updatedAt: nowTs,
+                      familySync: { ...prev.familySync, lastSyncedAt: nowTs, lastSyncedBy: prev.parentName }
+                    }
+                  : prev
+              );
+            }
+          }}
+          onDisconnect={() => {
+            setSyncConnected(false);
+            setState(prev => ({
+              ...prev,
+              familySync: {
+                ...(prev.familySync || getDefaultSyncConfig()),
+                enabled: false,
+                roomCode: '',
+                lastSyncedAt: null
+              }
+            }));
+          }}
+        />
+      )}
+
       {pricingOpen && (
         <PricingModal
           onClose={() => setPricingOpen(false)}
@@ -690,7 +1083,8 @@ export default function App() {
           initialWeek={state.pregnancy.currentWeek}
           initialBaby={state.postbirth.baby}
           onSkip={() => setState(s => ({ ...s, hasOnboarded: true }))}
-          onComplete={payload =>
+          onComplete={payload => {
+            const nowM = getCurrentLocalMins();
             setState(s => ({
               ...s,
               hasOnboarded: true,
@@ -706,19 +1100,25 @@ export default function App() {
               },
               postbirth: {
                 ...s.postbirth,
+                nowMins: nowM,
+                liveClock: true,
+                isSampleData: false,
+                wetDiapers: 0,
+                dirtyDiapers: 0,
+                triedFoods: {},
                 baby: payload.baby,
-                logs: buildSampleLogs(payload.baby, s.postbirth.nowMins)
+                logs: buildFreshDayLogs(payload.baby, nowM)
               },
               messages: [
                 {
                   id: `m-onboard-${Date.now()}`,
                   role: 'assistant',
                   time: 'Now',
-                  text: `Welcome, **${payload.parentName}**! Everything is personalized for **${payload.babyName}**.`
+                  text: `Welcome, **${payload.parentName}**! Everything is personalized for **${payload.babyName}** and synced to your live local clock.`
                 }
               ]
-            }))
-          }
+            }));
+          }}
         />
       )}
 
@@ -741,6 +1141,7 @@ export default function App() {
             }
           }}
           onClose={() => setProfileOpen(false)}
+          onOpenSync={() => setSyncOpen(true)}
           onReopenOnboarding={() => setState(s => ({ ...s, hasOnboarded: false }))}
           onUpdateIdentity={(parentName, babyPhoto) => setState(s => ({ ...s, parentName, babyPhoto }))}
           onSavePregnancy={data =>
@@ -750,14 +1151,14 @@ export default function App() {
               pregnancy: { ...s.pregnancy, ...data }
             }))
           }
-          onSavePostBirth={(baby, nowMins) =>
+          onSavePostBirth={(baby, nowMins, liveClock) =>
             setState(s => ({
               ...s,
               postbirth: {
                 ...s.postbirth,
                 baby,
                 nowMins,
-                logs: baby.months !== s.postbirth.baby.months ? buildSampleLogs(baby, nowMins) : s.postbirth.logs
+                liveClock
               }
             }))
           }
@@ -786,17 +1187,23 @@ export default function App() {
             }))
           }
           onAddLog={(type, startMins, endMins, detail) =>
-            setState(s => ({
-              ...s,
-              postbirth: {
-                ...s.postbirth,
-                baby: type === 'wake' ? { ...s.postbirth.baby, wakeTimeMins: startMins } : s.postbirth.baby,
-                logs: [
-                  ...(type === 'wake' ? s.postbirth.logs.filter(l => l.type !== 'wake') : s.postbirth.logs),
-                  { id: `log-${Date.now()}`, type, startMins, endMins, detail }
-                ].sort((a, b) => a.startMins - b.startMins)
-              }
-            }))
+            setState(s => {
+              const baseLogs = s.postbirth.isSampleData
+                ? s.postbirth.logs.filter(l => l.type === 'wake')
+                : s.postbirth.logs;
+              return {
+                ...s,
+                postbirth: {
+                  ...s.postbirth,
+                  isSampleData: false,
+                  baby: type === 'wake' ? { ...s.postbirth.baby, wakeTimeMins: startMins } : s.postbirth.baby,
+                  logs: [
+                    ...(type === 'wake' ? baseLogs.filter(l => l.type !== 'wake') : baseLogs),
+                    { id: `log-${Date.now()}`, type, startMins, endMins, detail }
+                  ].sort((a, b) => a.startMins - b.startMins)
+                }
+              };
+            })
           }
         />
       )}

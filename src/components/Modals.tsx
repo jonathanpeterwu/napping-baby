@@ -21,10 +21,11 @@ interface ProfileModalProps {
   canPromptInstall?: boolean;
   onTriggerInstall?: () => void;
   onClose: () => void;
+  onOpenSync?: () => void;
   onReopenOnboarding: () => void;
   onUpdateIdentity: (parentName: string, babyPhoto: string | null) => void;
   onSavePregnancy: (data: { babyNickname: string; currentWeek: number; feedingPlan: FeedingPlan }) => void;
-  onSavePostBirth: (baby: BabyProfile, nowMins: number) => void;
+  onSavePostBirth: (baby: BabyProfile, nowMins: number, liveClock: boolean) => void;
 }
 
 export function ProfileModal({
@@ -37,6 +38,7 @@ export function ProfileModal({
   canPromptInstall = false,
   onTriggerInstall,
   onClose,
+  onOpenSync,
   onReopenOnboarding,
   onUpdateIdentity,
   onSavePregnancy,
@@ -57,6 +59,7 @@ export function ProfileModal({
   const [weeks, setWeeks] = useState(postbirth.baby.weeks);
   const [preemie, setPreemie] = useState(postbirth.baby.preemieWeeks);
   const [wake, setWake] = useState(minsToTimeInput(postbirth.baby.wakeTimeMins));
+  const [liveClock, setLiveClock] = useState(postbirth.liveClock !== false);
   const [nowTime, setNowTime] = useState(minsToTimeInput(postbirth.nowMins));
   const [feedingType, setFeedingType] = useState<FeedingStyle>(postbirth.baby.feedingType);
   const [startedSolids, setStartedSolids] = useState(postbirth.baby.startedSolids);
@@ -86,6 +89,8 @@ export function ProfileModal({
         feedingPlan: feedPlan
       });
     } else {
+      const nowD = new Date();
+      const effectiveNow = liveClock ? nowD.getHours() * 60 + nowD.getMinutes() : timeInputToMins(nowTime);
       onSavePostBirth(
         {
           name: name.trim() || 'Baby',
@@ -96,7 +101,8 @@ export function ProfileModal({
           feedingType,
           startedSolids
         },
-        timeInputToMins(nowTime)
+        effectiveNow,
+        liveClock
       );
     }
     onClose();
@@ -136,28 +142,42 @@ export function ProfileModal({
           </div>
         </div>
 
-        {/* Fullscreen Home Screen PWA Card */}
+        {/* Fullscreen Home Screen PWA + Family Sync Row */}
         <div className="row-between" style={{ padding: '12px 14px', borderRadius: 18, background: 'var(--tile-sleep-bg)', color: 'var(--tile-sleep-ink)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
             <img src={`${baseUrl}apple-touch-icon.png`} alt="NurtureRhythm icon" style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0 }} />
             <div style={{ minWidth: 0 }}>
               <strong style={{ fontSize: 13 }}>
-                {isStandalone ? '✓ Running Fullscreen App' : 'Fullscreen iPad & iPhone App'}
+                {isStandalone ? '✓ Running Fullscreen App' : 'Fullscreen App & Family Sync'}
               </strong>
               <div style={{ fontSize: 12, opacity: 0.85 }}>
                 {isStandalone
-                  ? 'Offline nursery mode & instant launch active'
+                  ? 'Offline nursery mode active'
                   : canPromptInstall
-                    ? 'Install to launch fullscreen & work offline'
-                    : 'In Safari, tap Share (↑) → Add to Home Screen'}
+                    ? 'Install fullscreen & sync devices'
+                    : 'Safari: Share (↑) → Add to Home Screen'}
               </div>
             </div>
           </div>
-          {canPromptInstall && !isStandalone && onTriggerInstall && (
-            <button type="button" className="btn btn-primary" onClick={onTriggerInstall}>
-              Install
-            </button>
-          )}
+          <div className="row-wrap">
+            {onOpenSync && (
+              <button
+                type="button"
+                className="soft-pill"
+                onClick={() => {
+                  onClose();
+                  onOpenSync();
+                }}
+              >
+                ⇄ Family Sync
+              </button>
+            )}
+            {canPromptInstall && !isStandalone && onTriggerInstall && (
+              <button type="button" className="btn btn-primary" onClick={onTriggerInstall}>
+                Install
+              </button>
+            )}
+          </div>
         </div>
 
         <form className="stack-md" onSubmit={handleSubmit}>
@@ -253,23 +273,36 @@ export function ProfileModal({
                   <input id="pb-wake" className="input tabular" type="time" value={wake} onChange={e => setWake(e.target.value)} required />
                 </div>
                 <div className="field">
-                  <label htmlFor="pb-now">Reference Clock</label>
-                  <input id="pb-now" className="input tabular" type="time" value={nowTime} onChange={e => setNowTime(e.target.value)} required />
+                  <label htmlFor="pb-feed">Feeding Style</label>
+                  <select
+                    id="pb-feed"
+                    className="select"
+                    value={feedingType}
+                    onChange={e => setFeedingType(e.target.value as FeedingStyle)}
+                  >
+                    <option value="breast">Breastfed</option>
+                    <option value="formula">Formula</option>
+                    <option value="combo">Combination</option>
+                  </select>
                 </div>
               </div>
-              <div className="field">
-                <label htmlFor="pb-feed">Feeding Style</label>
-                <select
-                  id="pb-feed"
-                  className="select"
-                  value={feedingType}
-                  onChange={e => setFeedingType(e.target.value as FeedingStyle)}
-                >
-                  <option value="breast">Breastfed</option>
-                  <option value="formula">Formula</option>
-                  <option value="combo">Combination</option>
-                </select>
-              </div>
+
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={liveClock}
+                  onChange={e => setLiveClock(e.target.checked)}
+                />
+                <span>Follow live local device clock (recommended)</span>
+              </label>
+
+              {!liveClock && (
+                <div className="field">
+                  <label htmlFor="pb-now">Custom Reference Clock (Preview Mode)</label>
+                  <input id="pb-now" className="input tabular" type="time" value={nowTime} onChange={e => setNowTime(e.target.value)} required />
+                </div>
+              )}
+
               <label className="checkbox-row">
                 <input
                   type="checkbox"

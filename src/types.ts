@@ -78,6 +78,8 @@ export interface ScheduleItem {
 export interface PostBirthState {
   baby: BabyProfile;
   nowMins: number;
+  liveClock?: boolean;
+  isSampleData?: boolean;
   cueMode: CueModeId;
   wetDiapers: number;
   dirtyDiapers: number;
@@ -111,8 +113,21 @@ export interface LiveLLMConfig {
   proxyUrl?: string;
 }
 
+export type SyncProvider = 'relay' | 'supabase';
+
+export interface FamilySyncConfig {
+  enabled: boolean;
+  roomCode: string;
+  provider: SyncProvider;
+  supabaseUrl?: string;
+  supabaseAnonKey?: string;
+  lastSyncedAt?: number | null;
+  lastSyncedBy?: string;
+}
+
 export interface AppState {
   hasOnboarded: boolean;
+  updatedAt?: number;
   parentName: string;
   babyPhoto: string | null;
   theme: 'light' | 'dark';
@@ -124,4 +139,5 @@ export interface AppState {
   postbirth: PostBirthState;
   messages: ChatMessage[];
   llmConfig: LiveLLMConfig;
+  familySync?: FamilySyncConfig;
 }

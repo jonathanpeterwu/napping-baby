@@ -23,6 +23,7 @@ interface PostBirthSideProps {
   onAcceptPrediction: (item: ScheduleItem) => void;
   onDeleteLog: (id: string) => void;
   onResetSample: () => void;
+  onStartFreshDay: () => void;
   onStartNapTimer: () => void;
   onTogglePauseNapTimer: () => void;
   onStopAndSaveNapTimer: () => void;
@@ -117,6 +118,7 @@ export function PostBirthSide({
   onAcceptPrediction,
   onDeleteLog,
   onResetSample,
+  onStartFreshDay,
   onStartNapTimer,
   onTogglePauseNapTimer,
   onStopAndSaveNapTimer,
@@ -437,41 +439,64 @@ export function PostBirthSide({
             </span>
           </div>
 
+          {postbirth.isSampleData && (
+            <div
+              className="row-between"
+              style={{
+                padding: '10px 14px',
+                borderRadius: 14,
+                background: 'var(--surface-subtle)',
+                fontSize: 12.5
+              }}
+            >
+              <span className="muted">Previewing sample logs — ready to track for real?</span>
+              <button type="button" className="btn btn-primary" style={{ padding: '6px 12px', fontSize: 12 }} onClick={onStartFreshDay}>
+                Start Fresh Today
+              </button>
+            </div>
+          )}
+
           <div className="stack-sm" style={{ gap: 10 }}>
-            {recentLogs.map(l => {
-              const toneCls =
-                l.type === 'nap'
-                  ? 'tile-sleep'
-                  : l.type === 'feed'
-                    ? 'tile-feed'
-                    : l.type === 'solids'
-                      ? 'tile-solids'
-                      : 'tile-sound';
-              return (
-                <div key={l.id} className="row-between" style={{ flexWrap: 'nowrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                    <div className={`icon-bubble-sm ${toneCls}`}>
-                      <span style={{ fontSize: 13, fontWeight: 800 }}>
-                        {l.type === 'nap' ? '☾' : l.type === 'feed' ? '🍼' : l.type === 'solids' ? '🥄' : '☀'}
-                      </span>
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {l.detail}
+            {recentLogs.length === 0 ? (
+              <div className="muted" style={{ padding: '6px 0' }}>
+                Fresh day ready — tap <strong>Start Nap</strong> or <strong>Feed</strong> when {postbirth.baby.name} sleeps or eats.
+              </div>
+            ) : (
+              recentLogs.map(l => {
+                const toneCls =
+                  l.type === 'nap'
+                    ? 'tile-sleep'
+                    : l.type === 'feed'
+                      ? 'tile-feed'
+                      : l.type === 'solids'
+                        ? 'tile-solids'
+                        : 'tile-sound';
+                return (
+                  <div key={l.id} className="row-between" style={{ flexWrap: 'nowrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                      <div className={`icon-bubble-sm ${toneCls}`}>
+                        <span style={{ fontSize: 13, fontWeight: 800 }}>
+                          {l.type === 'nap' ? '☾' : l.type === 'feed' ? '🍼' : l.type === 'solids' ? '🥄' : '☀'}
+                        </span>
                       </div>
-                      <div className="muted tabular" style={{ fontSize: 11.5 }}>
-                        {l.type === 'nap' && l.endMins > l.startMins
-                          ? `${formatClock(l.startMins)} – ${formatClock(l.endMins)}`
-                          : formatClock(l.startMins)}
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 13.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {l.detail}
+                        </div>
+                        <div className="muted tabular" style={{ fontSize: 11.5 }}>
+                          {l.type === 'nap' && l.endMins > l.startMins
+                            ? `${formatClock(l.startMins)} – ${formatClock(l.endMins)}`
+                            : formatClock(l.startMins)}
+                        </div>
                       </div>
                     </div>
+                    <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => onDeleteLog(l.id)}>
+                      Remove
+                    </button>
                   </div>
-                  <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => onDeleteLog(l.id)}>
-                    Remove
-                  </button>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
 
           {/* Progressive Disclosure for Full Adaptive Predictions */}
@@ -505,9 +530,14 @@ export function PostBirthSide({
                     )}
                   </div>
                 ))}
-                <button type="button" className="btn btn-ghost" style={{ alignSelf: 'flex-start', fontSize: 12 }} onClick={onResetSample}>
-                  Reset sample day
-                </button>
+                <div className="row-wrap">
+                  <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={onStartFreshDay}>
+                    Start fresh day
+                  </button>
+                  <button type="button" className="btn btn-ghost" style={{ fontSize: 12 }} onClick={onResetSample}>
+                    Load sample day
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -537,27 +567,38 @@ export function PostBirthSide({
         <section className="tile-card">
           <div className="card-header">
             <h2 className="card-title">{postbirth.baby.name}'s Daily Diary</h2>
-            <button type="button" className="btn btn-primary" onClick={() => onOpenLog('feed')}>
-              + Add Entry
-            </button>
+            <div className="row-wrap">
+              <button type="button" className="btn" onClick={onStartFreshDay}>
+                New Day Reset
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => onOpenLog('feed')}>
+                + Add Entry
+              </button>
+            </div>
           </div>
           <div className="list-divide">
-            {postbirth.logs.map(l => (
-              <div key={l.id} className="list-row">
-                <div>
-                  <strong className="tabular" style={{ marginRight: 8 }}>
-                    {l.type === 'nap' && l.endMins > l.startMins
-                      ? `${formatClock(l.startMins)} – ${formatClock(l.endMins)}`
-                      : formatClock(l.startMins)}
-                  </strong>
-                  <span style={{ textTransform: 'capitalize', fontWeight: 700 }}>{l.type}</span>
-                  <div className="muted">{l.detail}</div>
-                </div>
-                <button type="button" className="btn btn-ghost" onClick={() => onDeleteLog(l.id)}>
-                  Remove
-                </button>
+            {postbirth.logs.length === 0 ? (
+              <div className="card-pad muted">
+                No entries logged yet today. Tap <strong>+ Add Entry</strong> or use the quick tiles on Today.
               </div>
-            ))}
+            ) : (
+              postbirth.logs.map(l => (
+                <div key={l.id} className="list-row">
+                  <div>
+                    <strong className="tabular" style={{ marginRight: 8 }}>
+                      {l.type === 'nap' && l.endMins > l.startMins
+                        ? `${formatClock(l.startMins)} – ${formatClock(l.endMins)}`
+                        : formatClock(l.startMins)}
+                    </strong>
+                    <span style={{ textTransform: 'capitalize', fontWeight: 700 }}>{l.type}</span>
+                    <div className="muted">{l.detail}</div>
+                  </div>
+                  <button type="button" className="btn btn-ghost" onClick={() => onDeleteLog(l.id)}>
+                    Remove
+                  </button>
+                </div>
+              ))
+            )}
           </div>
         </section>
       </div>

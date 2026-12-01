@@ -1,4 +1,4 @@
-import { formatAgeText } from '../engine/scheduleEngine';
+import { formatAgeText, formatClock } from '../engine/scheduleEngine';
 import type { AppMode, PostBirthState, PregnancyState } from '../types';
 
 interface HeaderProps {
@@ -8,10 +8,21 @@ interface HeaderProps {
   babyPhoto: string | null;
   pregnancy: PregnancyState;
   postbirth: PostBirthState;
+  syncEnabled: boolean;
+  syncConnected: boolean;
   onModeChange: (mode: AppMode) => void;
   onToggleTheme: () => void;
   onOpenProfile: () => void;
+  onOpenSync: () => void;
   onOpenPricing: () => void;
+}
+
+function getWarmGreeting(mins: number, parentName: string): string {
+  const hour = Math.floor((((mins % 1440) + 1440) % 1440) / 60);
+  if (hour >= 4 && hour < 12) return `Good morning, ${parentName}`;
+  if (hour >= 12 && hour < 17) return `Good afternoon, ${parentName}`;
+  if (hour >= 17 && hour < 21) return `Good evening, ${parentName}`;
+  return `You're doing great tonight, ${parentName}`;
 }
 
 export function Header({
@@ -21,9 +32,12 @@ export function Header({
   babyPhoto,
   pregnancy,
   postbirth,
+  syncEnabled,
+  syncConnected,
   onModeChange,
   onToggleTheme,
   onOpenProfile,
+  onOpenSync,
   onOpenPricing
 }: HeaderProps) {
   const isPreg = mode === 'pregnancy';
@@ -34,6 +48,11 @@ export function Header({
   const title = isPreg
     ? `${pregnancy.babyNickname} · Wk ${pregnancy.currentWeek}`
     : `${postbirth.baby.name} · ${formatAgeText(postbirth.baby)}`;
+
+  const greeting = getWarmGreeting(postbirth.nowMins, parentName);
+  const subText = !isPreg && postbirth.liveClock !== false
+    ? `${greeting} · ${formatClock(postbirth.nowMins)}`
+    : greeting;
 
   return (
     <header className="app-container">
@@ -47,7 +66,7 @@ export function Header({
         >
           <img src={avatarSrc} alt="Baby portrait" className="profile-hero-avatar" />
           <div style={{ minWidth: 0 }}>
-            <div className="profile-greeting-sub">Good morning, {parentName}</div>
+            <div className="profile-greeting-sub tabular">{subText}</div>
             <h1 className="profile-greeting-title tabular">{title}</h1>
           </div>
         </button>
@@ -75,6 +94,31 @@ export function Header({
               Pregnancy
             </button>
           </div>
+
+          <button
+            id="family-sync-btn"
+            type="button"
+            className="icon-circle-btn"
+            style={{ position: 'relative' }}
+            title={syncEnabled ? 'Family Sync active' : 'Sync with partner or Nursery iPad'}
+            aria-label="Family Sync"
+            onClick={onOpenSync}
+          >
+            ⇄
+            {syncEnabled && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 5,
+                  right: 5,
+                  width: 7,
+                  height: 7,
+                  borderRadius: '50%',
+                  background: syncConnected ? 'var(--success)' : 'var(--warning)'
+                }}
+              />
+            )}
+          </button>
 
           <button
             id="theme-toggle-btn"
