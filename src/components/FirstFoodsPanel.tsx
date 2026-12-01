@@ -43,7 +43,7 @@ export function FirstFoodsPanel({
         <div className="row-between" style={{ alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 220 }}>
             <img
-              src="/illustrations/feeding-cozy.jpg"
+              src={`${import.meta.env.BASE_URL}illustrations/feeding-cozy.jpg`}
               alt="Watercolor ceramic baby bowl with avocado and berries"
               className="nursery-art"
             />

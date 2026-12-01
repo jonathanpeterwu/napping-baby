@@ -265,7 +265,7 @@ export function PostBirthSide({
             <div className="row-between" style={{ alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <img
-                  src="/illustrations/nap-moon.jpg"
+                  src={`${import.meta.env.BASE_URL}illustrations/nap-moon.jpg`}
                   alt="Sleeping bunny on a cloud"
                   className="nursery-art"
                 />

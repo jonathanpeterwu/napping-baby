@@ -65,7 +65,7 @@ export function PregnancySide({
           <div className="row-between" style={{ alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, flex: 1, minWidth: 230 }}>
               <img
-                src="/illustrations/pregnancy-bloom.jpg"
+                src={`${import.meta.env.BASE_URL}illustrations/pregnancy-bloom.jpg`}
                 alt="Soft watercolor peach blossom illustration"
                 className="nursery-art-lg"
               />
