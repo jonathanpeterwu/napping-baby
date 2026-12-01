@@ -170,7 +170,7 @@ export function computePostBirthPlan(pb: PostBirthState): ComputedPostBirthPlan 
 
     if (napIdx === completedNaps.length && lastNap && lastNapDur !== null && lastNapDur < 45 && effectiveWeeks >= 12) {
       ww = Math.max(55, ww - 15);
-      notes.push(`Shortened by 15 min after ${lastNapDur}m catnap to prevent overtiredness.`);
+      notes.push(`Cue-led estimate: shortened ~15 min after a brief ${lastNapDur}m nap — watch baby's sleepy cues.`);
     }
     if (napIdx === completedNaps.length && cue.wwDelta !== 0) {
       ww = Math.max(35, ww + cue.wwDelta);
@@ -185,11 +185,11 @@ export function computePostBirthPlan(pb: PostBirthState): ComputedPostBirthPlan 
     if (napIdx === bracket.targetNaps - 1 && predEnd > maxNapEndCutoff) {
       predEnd = Math.max(predStart + 25, maxNapEndCutoff);
       predDur = predEnd - predStart;
-      notes.push(`Capped at ${formatDuration(predDur)} to protect bedtime sleep pressure.`);
+      notes.push(`Gently capped around ${formatDuration(predDur)} to preserve evening homeostatic sleep pressure.`);
     }
 
     if (notes.length === 0) {
-      notes.push(`Graduated ${formatDuration(ww)} wake window for ${bracket.label}.`);
+      notes.push(`Cue-guided ~${formatDuration(ww)} awake estimate for ${bracket.label} (${bracket.sleepSource}).`);
     }
 
     predictions.push({
@@ -200,7 +200,7 @@ export function computePostBirthPlan(pb: PostBirthState): ComputedPostBirthPlan 
       startMins: predStart,
       endMins: predEnd,
       wakeWindowMins: ww,
-      detail: `Est. ${formatDuration(predDur)} · WW ${formatDuration(ww)}`,
+      detail: `Est. ${formatDuration(predDur)} · Cue window ~${formatDuration(ww)}`,
       rationale: notes.join(' ')
     });
 
@@ -219,10 +219,10 @@ export function computePostBirthPlan(pb: PostBirthState): ComputedPostBirthPlan 
     predictions.filter(p => p.type === 'nap').reduce((s, p) => s + (p.endMins - p.startMins), 0);
 
   let bedtimeMins = cursorWake + lastWW;
-  let bedtimeRationale = `Full ${formatDuration(lastWW)} final wake window builds ideal evening sleep pressure.`;
+  let bedtimeRationale = `~${formatDuration(lastWW)} evening stretch builds homeostatic sleep pressure; anchor with a consistent bedtime routine (Mindell et al., Sleep 2015).`;
   if (projectedDaySleepMins < bracket.daySleepTarget[0] - 30) {
     bedtimeMins = Math.min(bedtimeMins, minBed);
-    bedtimeRationale = `Shifted slightly earlier to repay a lighter nap day (${formatDuration(projectedDaySleepMins)} total day sleep).`;
+    bedtimeRationale = `Offered slightly earlier after a lighter nap day (${formatDuration(projectedDaySleepMins)} day sleep) to support total 24h sleep (${bracket.totalSleep24h}, ${bracket.sleepSource}).`;
   } else {
     bedtimeMins = Math.max(minBed - 15, Math.min(maxBed + 15, bedtimeMins));
   }

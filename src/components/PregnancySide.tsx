@@ -3,12 +3,12 @@ import { getTrimesterForWeek, getWeekMilestone, TRIMESTER_INFO } from '../data/p
 import type { PregnancyState, PregnancySubTab } from '../types';
 
 interface PregnancySideProps {
-  parentName: string;
   babyPhoto: string | null;
   pregnancy: PregnancyState;
   subTab: PregnancySubTab;
   selectedTrimester: 1 | 2 | 3;
   onSelectTrimester: (t: 1 | 2 | 3) => void;
+  onSelectSubTab: (tab: PregnancySubTab) => void;
   onWeekChange: (week: number) => void;
   onToggleTask: (id: string) => void;
   onToggleBagItem: (id: string) => void;
@@ -18,16 +18,15 @@ interface PregnancySideProps {
   onResetContractions: () => void;
   onOpenAddTask: () => void;
   onBabyArrived: () => void;
-  onAskAI: (prompt: string) => void;
 }
 
 export function PregnancySide({
-  parentName,
   babyPhoto,
   pregnancy,
   subTab,
   selectedTrimester,
   onSelectTrimester,
+  onSelectSubTab,
   onWeekChange,
   onToggleTask,
   onToggleBagItem,
@@ -36,17 +35,16 @@ export function PregnancySide({
   onToggleContraction,
   onResetContractions,
   onOpenAddTask,
-  onBabyArrived,
-  onAskAI
+  onBabyArrived
 }: PregnancySideProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const needsTick = pregnancy.activeContractionStartMs !== null || pregnancy.kicks.length > 0;
+  const isTimingContraction = pregnancy.activeContractionStartMs !== null;
 
   useEffect(() => {
-    if (!needsTick) return;
+    if (!isTimingContraction) return;
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [needsTick]);
+  }, [isTimingContraction]);
 
   const liveSec =
     pregnancy.activeContractionStartMs !== null
@@ -57,145 +55,183 @@ export function PregnancySide({
   const currentTriInfo = TRIMESTER_INFO[currentTri];
   const milestone = getWeekMilestone(pregnancy.currentWeek);
   const daysLeft = Math.max(0, (40 - pregnancy.currentWeek) * 7);
-  const pct = Math.min(100, Math.round((pregnancy.currentWeek / 40) * 100));
 
   if (subTab === 'roadmap') {
     const selInfo = TRIMESTER_INFO[selectedTrimester];
     const selTasks = pregnancy.tasks.filter(t => t.trimester === selectedTrimester);
 
     return (
-      <div className="stack-md">
-        <section className="card card-pad stack-md">
-          <div className="row-between" style={{ alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flex: 1, minWidth: 230 }}>
-              <img
-                src={babyPhoto || `${import.meta.env.BASE_URL}illustrations/pregnancy-bloom.jpg`}
-                alt={`${pregnancy.babyNickname} photo`}
-                className="nursery-art-lg"
-                style={{ borderRadius: babyPhoto ? '50%' : 24 }}
-              />
-              <div className="stack-sm">
-                <div className="row-wrap">
-                  <span className="muted" style={{ fontWeight: 600 }}>Hello, {parentName}</span>
-                  <span className="badge badge-sleep">
-                    {currentTriInfo.title} · {currentTriInfo.weeks}
-                  </span>
-                  <span className="badge badge-success">Free All 3 Trimesters</span>
-                </div>
-                <h2 style={{ fontSize: '1.35rem', lineHeight: 1.25 }}>
-                  Week {pregnancy.currentWeek} · {pregnancy.babyNickname} is the size of a {milestone.size}
-                </h2>
-                <p className="muted">{milestone.dev}</p>
+      <div className="stack-lg">
+        {/* 1. AIRY BORDERLESS PREGNANCY HERO (No right button crushing text) */}
+        <section className="tile tile-preg stack-md">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <img
+              src={babyPhoto || `${import.meta.env.BASE_URL}illustrations/pregnancy-bloom.jpg`}
+              alt={pregnancy.babyNickname}
+              className="nursery-art-lg"
+              style={{ borderRadius: babyPhoto ? '50%' : 22 }}
+            />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.78 }}>
+                {currentTriInfo.title} · Free · {daysLeft === 0 ? 'Full term' : `${daysLeft}d to go`}
               </div>
+              <h2 style={{ fontSize: '1.35rem', lineHeight: 1.2, marginTop: 2 }}>
+                Week {pregnancy.currentWeek} · {milestone.size}
+              </h2>
+              <div style={{ fontSize: 12.5, opacity: 0.85, marginTop: 4 }}>{milestone.focus}</div>
             </div>
-            <button id="baby-arrived-bridge-btn" type="button" className="btn" onClick={onBabyArrived}>
-              Baby Arrived →
-            </button>
           </div>
 
-          <div className="stack-sm" style={{ paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-            <div className="row-between">
-              <label htmlFor="gestation-slider" className="muted">
-                Peek ahead at any week:{' '}
-                <strong className="tabular" style={{ color: 'var(--ink)' }}>
-                  Week {pregnancy.currentWeek} of 40
-                </strong>
-              </label>
-              <span className="muted tabular">
-                {daysLeft === 0 ? 'Sweet full-term window!' : `${daysLeft} days to go (${pct}%)`}
-              </span>
-            </div>
-            <input
-              id="gestation-slider"
-              className="range-input"
-              type="range"
-              min={4}
-              max={41}
-              value={pregnancy.currentWeek}
-              onChange={e => onWeekChange(parseInt(e.target.value, 10))}
-            />
-            <p className="muted">
-              <strong style={{ color: 'var(--ink)' }}>This week's gentle focus:</strong> {milestone.focus}
-            </p>
-          </div>
+          <input
+            id="gestation-slider"
+            className="range-input"
+            type="range"
+            min={4}
+            max={41}
+            value={pregnancy.currentWeek}
+            aria-label="Pregnancy week"
+            onChange={e => onWeekChange(parseInt(e.target.value, 10))}
+          />
         </section>
 
-        <div className="grid-3">
-          {([1, 2, 3] as const).map(n => {
-            const info = TRIMESTER_INFO[n];
-            const list = pregnancy.tasks.filter(t => t.trimester === n);
-            const done = list.filter(t => t.done).length;
-            const prog = list.length ? Math.round((done / list.length) * 100) : 0;
-            return (
-              <button
-                key={n}
-                type="button"
-                className={`tri-card ${selectedTrimester === n ? 'active' : ''}`}
-                onClick={() => onSelectTrimester(n)}
-              >
-                <div className="row-between">
-                  <strong style={{ fontSize: 13.5 }}>{info.title}</strong>
-                  <span className="muted tabular">
-                    {done}/{list.length}
-                  </span>
-                </div>
-                <div className="muted" style={{ marginTop: 2 }}>
-                  {info.weeks}
-                </div>
-                <div className="progress-track" style={{ marginTop: 10 }}>
-                  <div className="progress-fill" style={{ width: `${prog}%` }} />
-                </div>
+        {/* 2. CLEAN 2x2 PASTEL PREGNANCY QUICK TOOLS */}
+        <section className="tile-grid-2">
+          {/* Kick Count */}
+          <div className="tile tile-sleep stack-md" style={{ justifyContent: 'space-between' }}>
+            <div className="row-between">
+              <div className="icon-bubble" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 20.5s-7-4.5-9-8.8C1.6 8.6 3.5 5 7 5c2 0 3.6 1.1 5 2.7C13.4 6.1 15 5 17 5c3.5 0 5.4 3.6 4 6.7-2 4.3-9 8.8-9 8.8Z" />
+                </svg>
+              </div>
+              <button type="button" className="soft-pill" onClick={onLogKick}>
+                + Kick
               </button>
-            );
-          })}
-        </div>
-
-        <section className="card">
-          <div className="card-header">
+            </div>
             <div>
-              <h3 className="card-title">
-                {selInfo.title} Checklist ({selInfo.weeks})
-              </h3>
-              <p className="muted">{selInfo.focusText}</p>
+              <div style={{ fontSize: 15, fontWeight: 800 }}>Kick Count</div>
+              <div className="tabular" style={{ fontSize: 12.5, opacity: 0.82, marginTop: 2 }}>
+                {pregnancy.kicks.length} / 10 in 2 hrs
+              </div>
+            </div>
+          </div>
+
+          {/* 5-1-1 Timer */}
+          <div className="tile tile-feed stack-md" style={{ justifyContent: 'space-between' }}>
+            <div className="row-between">
+              <div className="icon-bubble" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+                  <circle cx="12" cy="13" r="8" fill="currentColor" fillOpacity="0.15" />
+                  <path d="M12 9v4l2.5 1.5M9 2h6" />
+                </svg>
+              </div>
+              <button type="button" className="soft-pill" onClick={onToggleContraction}>
+                {isTimingContraction ? 'Stop' : 'Start'}
+              </button>
+            </div>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 800 }}>5-1-1 Timer</div>
+              <div className="tabular" style={{ fontSize: 12.5, opacity: 0.82, marginTop: 2 }}>
+                {isTimingContraction ? `Active · ${liveSec}s` : `${pregnancy.contractions.length} timed`}
+              </div>
+            </div>
+          </div>
+
+          {/* Nourishment */}
+          <button
+            type="button"
+            className="tile tile-diaper tile-tap stack-md"
+            style={{ justifyContent: 'space-between' }}
+            onClick={() => onSelectSubTab('prep')}
+          >
+            <div className="row-between" style={{ width: '100%' }}>
+              <div className="icon-bubble" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+                  <path d="M5 19c8 0 14-6 14-14-8 0-14 6-14 14Z" fill="currentColor" fillOpacity="0.2" />
+                  <path d="M5 19 14 10" />
+                </svg>
+              </div>
+              <span style={{ fontSize: 12, fontWeight: 800, opacity: 0.75 }}>Open →</span>
+            </div>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 800 }}>Nourishment</div>
+              <div style={{ fontSize: 12.5, opacity: 0.82, marginTop: 2 }}>{currentTriInfo.water}</div>
+            </div>
+          </button>
+
+          {/* Baby Arrived */}
+          <button
+            id="baby-arrived-bridge-btn"
+            type="button"
+            className="tile tile-solids tile-tap stack-md"
+            style={{ justifyContent: 'space-between' }}
+            onClick={onBabyArrived}
+          >
+            <div className="row-between" style={{ width: '100%' }}>
+              <div className="icon-bubble" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M20.354 15.354A9 9 0 0 1 8.646 3.646 9.003 9.003 0 0 0 12 21a9.003 9.003 0 0 0 8.354-5.646Z" />
+                </svg>
+              </div>
+              <span style={{ fontSize: 12, fontWeight: 800, opacity: 0.75 }}>Switch →</span>
+            </div>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 800 }}>Baby Arrived</div>
+              <div style={{ fontSize: 12.5, opacity: 0.82, marginTop: 2 }}>Open nap tracker</div>
+            </div>
+          </button>
+        </section>
+
+        {/* 3. CLEAN TRIMESTER CHECKLIST */}
+        <section className="tile-card">
+          <div className="card-header">
+            <div className="mode-switch" role="tablist" aria-label="Select trimester">
+              {([1, 2, 3] as const).map(n => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`mode-btn ${selectedTrimester === n ? 'active' : ''}`}
+                  onClick={() => onSelectTrimester(n)}
+                >
+                  Trimester {n}
+                </button>
+              ))}
             </div>
             <button type="button" className="btn" onClick={onOpenAddTask}>
-              + Custom Task
+              + Add
             </button>
+          </div>
+
+          <div style={{ padding: '0 20px 8px' }}>
+            <p className="muted" style={{ fontSize: 12.5 }}>{selInfo.focusText}</p>
           </div>
 
           <div className="list-divide">
             {selTasks.map(task => (
               <div key={task.id} className="list-row">
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', flex: 1 }}>
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 12, cursor: 'pointer', flex: 1 }}>
                   <input
                     type="checkbox"
                     checked={task.done}
                     onChange={() => onToggleTask(task.id)}
-                    style={{ marginTop: 3, accentColor: 'var(--primary)' }}
+                    style={{ width: 18, height: 18, marginTop: 2, accentColor: 'var(--primary)', flexShrink: 0 }}
                   />
-                  <div className="stack-sm" style={{ gap: 4 }}>
-                    <span
+                  <div>
+                    <div
                       style={{
-                        fontWeight: 500,
+                        fontSize: 13.5,
+                        fontWeight: 600,
                         textDecoration: task.done ? 'line-through' : 'none',
-                        color: task.done ? 'var(--ink-muted)' : 'var(--ink)'
+                        opacity: task.done ? 0.55 : 1
                       }}
                     >
                       {task.title}
-                    </span>
-                    <div className="row-wrap">
-                      <span className="badge">{task.timing}</span>
-                      <span className="muted">{task.category}</span>
+                    </div>
+                    <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+                      {task.timing} · {task.category}
                     </div>
                   </div>
                 </label>
-                <button
-                  type="button"
-                  className="btn-link"
-                  onClick={() => onAskAI(`Tell me best practices and timing for: ${task.title}`)}
-                >
-                  Ask AI
-                </button>
               </div>
             ))}
           </div>
@@ -208,198 +244,101 @@ export function PregnancySide({
     const packed = pregnancy.hospitalBag.filter(i => i.done).length;
     return (
       <div className="stack-md">
-        <section className="card card-pad stack-md">
-          <div>
-            <h2 className="card-title">
-              {currentTriInfo.title} Nutrition &amp; Hydration (Week {pregnancy.currentWeek})
-            </h2>
-            <p className="muted">Grounded in ACOG &amp; Institute of Medicine pregnancy guidelines</p>
-          </div>
-          <div className="grid-3">
-            <div className="card card-pad" style={{ background: 'var(--surface-subtle)' }}>
-              <div className="muted">Calorie Bump</div>
-              <strong style={{ display: 'block', marginTop: 4 }}>{currentTriInfo.extraKcal}</strong>
-            </div>
-            <div className="card card-pad" style={{ background: 'var(--surface-subtle)' }}>
-              <div className="muted">Protein Target</div>
-              <strong style={{ display: 'block', marginTop: 4 }}>{currentTriInfo.protein}</strong>
-            </div>
-            <div className="card card-pad" style={{ background: 'var(--surface-subtle)' }}>
-              <div className="muted">Hydration</div>
-              <strong style={{ display: 'block', marginTop: 4 }}>{currentTriInfo.water}</strong>
-            </div>
-          </div>
-          <p className="muted">
-            <strong style={{ color: 'var(--ink)' }}>Priority micronutrients:</strong> {currentTriInfo.keyNutrients}. Keep
-            caffeine ≤200 mg/day and avoid raw fish/meats, high-mercury fish, and unpasteurized dairy.
+        <section className="tile tile-diaper stack-sm">
+          <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.78 }}>{currentTriInfo.title} · ACOG / IOM</div>
+          <h2 style={{ fontSize: '1.25rem' }}>
+            {currentTriInfo.extraKcal} · {currentTriInfo.water}
+          </h2>
+          <p style={{ fontSize: 13, opacity: 0.88 }}>
+            Protein {currentTriInfo.protein}. Key nutrients: {currentTriInfo.keyNutrients}. Keep caffeine ≤200 mg/day.
           </p>
         </section>
 
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <h3 className="card-title">Hospital / Birth Bag Checklist</h3>
-              <p className="muted">Aim to pack by Weeks 35–36</p>
+        <section className="tile-card card-pad stack-sm">
+          <h3 className="card-title">Postpartum Overnight Shift Plan</h3>
+          <div className="tile tile-sleep" style={{ padding: '14px 16px' }}>
+            <strong style={{ fontSize: 13.5 }}>Shift 1 · 8:00 PM – 2:00 AM</strong>
+            <div style={{ fontSize: 12.5, opacity: 0.85, marginTop: 2 }}>
+              Parent A gets a protected 5-hour core sleep block while Parent B handles feeds &amp; diapers.
             </div>
+          </div>
+          <div className="tile tile-feed" style={{ padding: '14px 16px' }}>
+            <strong style={{ fontSize: 13.5 }}>Shift 2 · 2:00 AM – 8:00 AM</strong>
+            <div style={{ fontSize: 12.5, opacity: 0.85, marginTop: 2 }}>
+              Parent B sleeps deeply while Parent A takes early-morning newborn care.
+            </div>
+          </div>
+        </section>
+
+        <section className="tile-card">
+          <div className="card-header">
+            <h3 className="card-title">Hospital / Birth Bag</h3>
             <span className="muted tabular">
               {packed}/{pregnancy.hospitalBag.length} packed
             </span>
           </div>
           <div className="list-divide">
             {pregnancy.hospitalBag.map(item => (
-              <label key={item.id} className="list-row" style={{ cursor: 'pointer', alignItems: 'center' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <input
-                    type="checkbox"
-                    checked={item.done}
-                    onChange={() => onToggleBagItem(item.id)}
-                    style={{ accentColor: 'var(--primary)' }}
-                  />
-                  <span
-                    style={{
-                      textDecoration: item.done ? 'line-through' : 'none',
-                      color: item.done ? 'var(--ink-muted)' : 'var(--ink)'
-                    }}
-                  >
-                    {item.label}
-                  </span>
+              <label key={item.id} className="list-row" style={{ cursor: 'pointer', justifyContent: 'flex-start', gap: 12 }}>
+                <input
+                  type="checkbox"
+                  checked={item.done}
+                  onChange={() => onToggleBagItem(item.id)}
+                  style={{ width: 18, height: 18, accentColor: 'var(--primary)', flexShrink: 0 }}
+                />
+                <span style={{ fontWeight: 600, textDecoration: item.done ? 'line-through' : 'none', opacity: item.done ? 0.55 : 1 }}>
+                  {item.label}
                 </span>
               </label>
             ))}
-          </div>
-        </section>
-
-        <section className="card card-pad stack-md">
-          <div className="row-between">
-            <div>
-              <h3 className="card-title">Postpartum Weeks 1–6 Overnight Shift Blueprint</h3>
-              <p className="muted">Protects a 4–5 hr uninterrupted sleep block per caregiver while meeting 2–3 hr feeds</p>
-            </div>
-            <button
-              type="button"
-              className="btn-link"
-              onClick={() => onAskAI('How do we customize newborn overnight sleep shifts?')}
-            >
-              Ask AI to customize
-            </button>
-          </div>
-          <div className="grid-2">
-            <div className="card card-pad" style={{ background: 'var(--sleep-soft)', borderColor: 'var(--sleep-border)' }}>
-              <strong style={{ color: 'var(--sleep)' }}>Shift 1 · 8:00 PM – 2:00 AM</strong>
-              <p className="muted" style={{ marginTop: 6 }}>
-                Caregiver A gets uninterrupted rest in a quiet room. Caregiver B handles feeds (expressed milk/formula or
-                brings baby for nursing + manages burping, diaper, and resettling).
-              </p>
-            </div>
-            <div className="card card-pad" style={{ background: 'var(--feed-soft)', borderColor: 'var(--feed-border)' }}>
-              <strong style={{ color: 'var(--feed)' }}>Shift 2 · 2:00 AM – 8:00 AM</strong>
-              <p className="muted" style={{ marginTop: 6 }}>
-                Caregiver B rests uninterrupted. Caregiver A takes all feeds, diaper changes, and morning daylight reset.
-              </p>
-            </div>
           </div>
         </section>
       </div>
     );
   }
 
-  // Kick Counter & Contraction Timer
-  const kickCount = pregnancy.kicks.length;
-  const elapsedKickMins = kickCount > 0 ? Math.max(1, Math.round((nowMs - pregnancy.kicks[0]) / 60000)) : 0;
-  const activeC = pregnancy.activeContractionStartMs !== null;
-  let avgIntervalMins: number | null = null;
-  if (pregnancy.contractions.length >= 2) {
-    let sum = 0;
-    for (let i = 1; i < pregnancy.contractions.length; i++) {
-      sum += pregnancy.contractions[i].startMs - pregnancy.contractions[i - 1].startMs;
-    }
-    avgIntervalMins = Math.round(sum / (pregnancy.contractions.length - 1) / 60000);
-  }
-
+  // Kicks & 5-1-1 Contractions Tab
   return (
-    <div className="grid-2">
-      <section className="card card-pad stack-md" style={{ justifyContent: 'space-between' }}>
-        <div className="stack-sm">
-          <div className="row-between">
-            <h2 className="card-title">Fetal Kick Counter (28w+)</h2>
-            <span className={`badge tabular ${kickCount >= 10 ? 'badge-success' : 'badge-sleep'}`}>
-              {kickCount} / 10 kicks
-            </span>
+    <div className="stack-md">
+      <section className="tile tile-sleep stack-md">
+        <div className="row-between">
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.78 }}>ACOG Daily Check (28w+)</div>
+            <h2 style={{ fontSize: '1.3rem' }}>Fetal Kick Counter</h2>
           </div>
-          <p className="muted">
-            ACOG guideline: Count <strong>10 distinct movements</strong> (kicks, rolls, flutters) within 2 hours once
-            daily starting at 28 weeks.
-          </p>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${Math.min(100, kickCount * 10)}%` }} />
-          </div>
-          <div className="muted tabular">
-            {kickCount === 0
-              ? 'Tap below at the first movement.'
-              : kickCount >= 10
-                ? `Reached 10 movements in ~${elapsedKickMins} min — reassuring!`
-                : `Session active (${elapsedKickMins}m elapsed).`}
-          </div>
+          <span className="soft-pill tabular">{pregnancy.kicks.length} / 10</span>
         </div>
-        <div className="row-wrap">
-          <button id="kick-log-btn" type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={onLogKick}>
+        <p style={{ fontSize: 13, opacity: 0.85 }}>
+          Count 10 distinct movements within 2 hours daily. Call your OB/midwife promptly if movements decrease.
+        </p>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={onLogKick}>
             + Log Movement
           </button>
-          <button type="button" className="btn" onClick={onResetKicks}>
+          <button type="button" className="soft-pill" onClick={onResetKicks}>
             Reset
           </button>
         </div>
       </section>
 
-      <section className="card card-pad stack-md" style={{ justifyContent: 'space-between' }}>
-        <div className="stack-sm">
-          <div className="row-between">
-            <h2 className="card-title">Contraction Timer (5-1-1)</h2>
-            <span className="muted tabular">
-              {avgIntervalMins !== null ? `Avg every ~${avgIntervalMins}m` : `${pregnancy.contractions.length} logged`}
-            </span>
+      <section className="tile tile-feed stack-md">
+        <div className="row-between">
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.78 }}>5-1-1 Labor Rule</div>
+            <h2 style={{ fontSize: '1.3rem' }}>Contraction Timer</h2>
           </div>
-          <p className="muted">
-            Track duration &amp; spacing. Call your provider for <strong>5 min apart, 1 min long, for 1 hr</strong> (or
-            sooner per OB instructions).
-          </p>
-          {activeC && (
-            <div className="badge badge-warning tabular" style={{ padding: '8px 12px' }}>
-              Contraction active: {liveSec}s — tap Stop when it eases
-            </div>
-          )}
-          {pregnancy.contractions.length > 0 && (
-            <div className="card list-divide" style={{ boxShadow: 'none' }}>
-              {pregnancy.contractions
-                .slice(-5)
-                .reverse()
-                .map((c, idx) => (
-                  <div
-                    key={c.startMs}
-                    className="row-between tabular"
-                    style={{ padding: '7px 12px', fontSize: 12.5 }}
-                  >
-                    <span className="muted">#{pregnancy.contractions.length - idx}</span>
-                    <strong>{c.durationSec}s</strong>
-                    <span className="muted">
-                      {new Date(c.startMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                    </span>
-                  </div>
-                ))}
-            </div>
-          )}
+          <span className="soft-pill tabular">{pregnancy.contractions.length} timed</span>
         </div>
-        <div className="row-wrap">
-          <button
-            id="contraction-toggle-btn"
-            type="button"
-            className={`btn ${activeC ? 'btn-danger' : 'btn-primary'}`}
-            style={{ flex: 1 }}
-            onClick={onToggleContraction}
-          >
-            {activeC ? 'Stop Contraction' : 'Start Contraction'}
+        <p style={{ fontSize: 13, opacity: 0.85 }}>
+          {isTimingContraction
+            ? `Timing active contraction: ${liveSec}s — tap Stop when it eases.`
+            : 'Call your provider when contractions are 5 min apart, lasting 1 min, for 1 hour.'}
+        </p>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={onToggleContraction}>
+            {isTimingContraction ? 'Stop Contraction' : 'Start Contraction'}
           </button>
-          <button type="button" className="btn" onClick={onResetContractions}>
+          <button type="button" className="soft-pill" onClick={onResetContractions}>
             Clear
           </button>
         </div>

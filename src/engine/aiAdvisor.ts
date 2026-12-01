@@ -181,27 +181,27 @@ export function runBuiltInAdvisor(userText: string, state: AppState): AdvisorRes
 
   if (/\b(short nap|catnap|30 min|35 min|40 min|only slept|woke early)\b/i.test(lower)) {
     return {
-      text: `Short 30–45 minute naps are developmentally normal at **${formatAgeText(pb.baby)}** as sleep cycles consolidate. Best-practice rescue plan:\n\n1. **Pause 5–10 min** if ${name} is gently fussing — some babies link into a second cycle.\n2. **Trim the next wake window by 15 min** so cortisol doesn't build.\n3. **Protect bedtime:** If total daytime sleep finishes under ${formatDuration(bracket.daySleepTarget[0])}, move bedtime 15–25 min earlier (**~${formatClock(Math.max(1110, plan.bedtimePrediction.startMins - 20))}**).`,
+      text: `Short 30–50 minute naps are developmentally normal at **${formatAgeText(pb.baby)}** as infant sleep cycles gradually mature (Galland et al., *Sleep Med Rev*). Evidence-aligned approach:\n\n1. **Pause briefly (2–5 min)** if ${name} is softly stirring — infants frequently transition between light/active sleep states.\n2. **Follow sleepy cues, not a rigid clock:** We trimmed the next cue-led nap estimate by ~15 min as a flexible starting point.\n3. **Protect 24-hr sleep (${bracket.totalSleep24h}, ${bracket.sleepSource}):** If daytime naps run light, an earlier cozy bedtime (~${formatClock(Math.max(1110, plan.bedtimePrediction.startMins - 20))}) with a consistent wind-down routine helps (Mindell et al., *Sleep* 2015).`,
       actions: [{ label: 'Apply Early-Sleepy Adjustment', type: 'set_cue', value: 'early_sleepy' }]
     };
   }
 
-  if (/\b(solids?|puree|food|feed|feeding|ounces|oz|milk|hungry|growth spurt)\b/i.test(lower)) {
+  if (/\b(solids?|puree|food|feed|feeding|ounces|oz|milk|hungry|growth spurt|allergen|peanut|egg)\b/i.test(lower)) {
     return {
-      text: `**Feeding Plan for ${name} (${bracket.label}, ${pb.baby.feedingType}):**\n\n- **Cadence:** ${bracket.feedIntervalText} (${bracket.bottleOz})\n- **Next Feed:** ${plan.nextFeed ? `**${formatClock(plan.nextFeed.startMins)}** (${plan.nextFeed.detail})` : 'on demand'}\n- **Solids:** ${bracket.solidsNote}\n- **Hydration:** ${pb.wetDiapers} wet diapers logged today (target ≥${bracket.wetDiaperMin}/24h).`,
-      actions: [{ label: 'Enable Growth Spurt Mode', type: 'set_cue', value: 'growth_spurt' }]
+      text: `**Evidence-Backed Feeding Guide for ${name} (${bracket.label}, ${pb.baby.feedingType}):**\n\n- **Responsive Cadence (AAP/WHO):** ${bracket.feedIntervalText} (${bracket.bottleOz}) — always follow hunger & fullness cues.\n- **Solids & Allergens (AAP 2019 / NIAID LEAP Trial, *NEJM* 2015):** ${bracket.solidsNote}\n- **Key Safety Rules (AAP/CDC/AHA):** No honey <12 mo (botulism risk), no whole cow's milk as main drink <12 mo, no added sugars <24 mo, and 400 IU/day Vitamin D if breastfed.\n- **Hydration Check:** ${pb.wetDiapers} wet diapers logged today (AAP baseline ≥${bracket.wetDiaperMin}/24h).`,
+      actions: [{ label: 'Enable Extra-Hungry Mode', type: 'set_cue', value: 'growth_spurt' }]
     };
   }
 
-  if (/\b(safe sleep|swaddle|roll|crib|temperature|sids)\b/i.test(lower)) {
+  if (/\b(safe sleep|swaddle|roll|crib|temperature|sids|weighted|white noise)\b/i.test(lower)) {
     return {
-      text: `**AAP Safe Sleep Checklist (${formatAgeText(pb.baby)}):**\n\n- **ABCs:** **A**lone, on their **B**ack, in a **C**rib/bassinet with a firm flat mattress & fitted sheet only.\n- **Swaddle stop sign:** Stop swaddling at the first attempt to roll (often 8–16 wks) and transition to a wearable sleep sack.\n- **Room:** 68–72°F (20–22°C), white noise ≤50 dB placed ≥7 ft from crib.`,
+      text: `**AAP 2022 Safe Sleep Policy (*Pediatrics* 2022;150(1)):**\n\n- **ABCs:** **A**lone, on their **B**ack, in a **C**rib/bassinet with a firm, flat, non-inclined (≤10°) mattress and fitted sheet only. Room-share without bed-sharing for ≥6 months.\n- **Swaddling & Weighted Products:** Stop swaddling at the very first attempt to roll; use an **unweighted** sleep sack. AAP 2022 explicitly advises **against weighted swaddles, sleepers, or blankets**.\n- **Avoiding Overheating:** AAP sets no rigid thermostat number — dress baby in at most 1 layer more than an adult, skip indoor hats, and check chest/neck for sweat.\n- **Sound Machines (Hugh et al., *Pediatrics* 2014):** Keep ≤50 dBA, placed ≥7 ft (200 cm) from the crib, and lower/turn off once asleep.`,
       actions: []
     };
   }
 
   return {
-    text: `**${name}'s Live Snapshot (${formatAgeText(pb.baby)} · ${formatClock(now)}):**\n\n- **Awake so far:** ${formatDuration(plan.awakeSoFarMins)}\n- **Next Sleep:** **${plan.nextSleep.label}** around **${formatClock(plan.nextSleep.startMins)} – ${formatClock(plan.nextSleep.startMins + 15)}** (WW ${formatDuration(plan.nextSleep.wakeWindowMins || 0)})\n- **Next Feed:** ${plan.nextFeed ? `**${formatClock(plan.nextFeed.startMins)}** (${plan.nextFeed.detail})` : 'on demand'}\n- **Projected Bedtime:** **${formatClock(plan.bedtimePrediction.startMins)}**\n\nTry *"Nap from 12:15 to 1:30"*, *"Log 5 oz bottle now"*, or *"Log wet diaper"*.`,
+    text: `**${name}'s Live Snapshot (${formatAgeText(pb.baby)} · ${formatClock(now)}):**\n\n- **Awake so far:** ${formatDuration(plan.awakeSoFarMins)}\n- **Cue-Led Nap Estimate:** **${plan.nextSleep.label}** around **${formatClock(plan.nextSleep.startMins)} – ${formatClock(plan.nextSleep.startMins + 15)}** *(flexible range — follow baby's cues)*\n- **Next Feed:** ${plan.nextFeed ? `**${formatClock(plan.nextFeed.startMins)}** (${plan.nextFeed.detail})` : 'Responsive / on demand'}\n- **24h Sleep Basis:** **${bracket.totalSleep24h}** (${bracket.sleepSource})\n\nTry *"Nap from 12:15 to 1:30"*, *"Log 5 oz bottle now"*, or ask about **AAP Safe Sleep** or **LEAP allergens**.`,
     actions: []
   };
 }

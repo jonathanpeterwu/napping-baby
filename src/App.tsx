@@ -23,7 +23,7 @@ import type {
   ScheduleItem
 } from './types';
 
-const STORAGE_KEY = 'nurturerhythm_react_v2';
+const STORAGE_KEY = 'nurturerhythm_mobile_v3';
 
 const DEFAULT_TRIED_FOODS = {
   avocado: { tried: true, reaction: 'none' as const },
@@ -48,7 +48,7 @@ function createInitialState(): AppState {
     parentName: 'Mama',
     babyPhoto: null,
     theme: 'light',
-    mode: 'pregnancy',
+    mode: 'postbirth',
     pregnancyTab: 'roadmap',
     postBirthTab: 'plan',
     selectedTrimester: 2,
@@ -79,8 +79,8 @@ function createInitialState(): AppState {
         id: 'm-welcome',
         role: 'assistant',
         time: 'Now',
-        text: `Welcome to **NurtureRhythm**, Mama! All three trimesters of your pregnancy journey and your post-birth nap & feeding companion live peacefully in one place.\n\nAsk anything about milestones, short naps, gentle feeds, or type *"Start nap timer"* or *"Log 5 oz bottle now"*.`,
-        actions: [{ label: 'Visit Post-Birth Side', type: 'switch_mode', value: 'postbirth' }]
+        text: `Hi **Mama**! Ask anything about **Maya's** naps, feeds, AAP safe sleep, or early allergens — or type *"Start nap timer"* or *"Log 5 oz bottle now"*.`,
+        actions: [{ label: 'Visit Pregnancy Mode', type: 'switch_mode', value: 'pregnancy' }]
       }
     ],
     llmConfig: {
@@ -98,6 +98,7 @@ function loadInitialState(): AppState {
       const parsed = JSON.parse(raw) as AppState;
       return {
         ...parsed,
+        theme: parsed.theme === 'dark' ? 'dark' : 'light',
         hasOnboarded: parsed.hasOnboarded ?? true,
         parentName: parsed.parentName || 'Mama',
         babyPhoto: parsed.babyPhoto ?? null,
@@ -121,7 +122,7 @@ export default function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [pricingOpen, setPricingOpen] = useState(false);
   const [actionOpen, setActionOpen] = useState(false);
-  const [defaultLogType, setDefaultLogType] = useState<LogEventType>('nap');
+  const [defaultLogType, setDefaultLogType] = useState<LogEventType>('feed');
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
 
@@ -138,7 +139,13 @@ export default function App() {
     }
   }, [state]);
 
-  const setMode = (mode: AppMode) => setState(s => ({ ...s, mode }));
+  const setMode = (mode: AppMode) =>
+    setState(s => ({
+      ...s,
+      mode,
+      pregnancyTab: mode === 'pregnancy' ? 'roadmap' : s.pregnancyTab,
+      postBirthTab: mode === 'postbirth' ? 'plan' : s.postBirthTab
+    }));
 
   const handleSendChat = async (rawText: string) => {
     const text = rawText.trim();
@@ -147,7 +154,12 @@ export default function App() {
       state.mode === 'pregnancy' ? `Wk ${state.pregnancy.currentWeek}` : formatClock(state.postbirth.nowMins);
 
     const userMsg = { id: `u-${Date.now()}`, role: 'user' as const, time: tStamp, text };
-    const snapshot: AppState = { ...state, messages: [...state.messages, userMsg] };
+    const snapshot: AppState = {
+      ...state,
+      pregnancyTab: state.mode === 'pregnancy' ? 'chat' : state.pregnancyTab,
+      postBirthTab: state.mode === 'postbirth' ? 'chat' : state.postBirthTab,
+      messages: [...state.messages, userMsg]
+    };
     setState(snapshot);
     setIsSending(true);
 
@@ -226,7 +238,13 @@ export default function App() {
             activeNapPaused: false,
             logs: [
               ...pb.logs,
-              { id: `log-nap-${Date.now()}`, type: 'nap' as const, startMins: startM, endMins: endM, detail: `Live nap timer (${totalMins}m)` }
+              {
+                id: `log-nap-${Date.now()}`,
+                type: 'nap' as const,
+                startMins: startM,
+                endMins: endM,
+                detail: `${totalMins}m nap`
+              }
             ].sort((a, b) => a.startMins - b.startMins)
           }
         };
@@ -267,40 +285,47 @@ export default function App() {
     });
   };
 
-  const activeSubTab = state.mode === 'pregnancy' ? state.pregnancyTab : state.postBirthTab;
-
-  const chatPanel = (
-    <AIChatPanel
-      mode={state.mode}
-      pregnancy={state.pregnancy}
-      postbirth={state.postbirth}
-      messages={state.messages}
-      llmConfig={state.llmConfig}
-      isSending={isSending}
-      onSend={handleSendChat}
-      onAction={handleChatAction}
-      onClear={() =>
-        setState(s => ({
-          ...s,
-          messages: [
+  const handleStopAndSaveNap = () => {
+    setState(s => {
+      const pb = s.postbirth;
+      const addSec =
+        !pb.activeNapPaused && pb.activeNapStartMs !== null
+          ? Math.max(0, Math.floor((Date.now() - pb.activeNapStartMs) / 1000))
+          : 0;
+      const totalMins = Math.max(1, Math.round((pb.activeNapAccumulatedSec + addSec) / 60));
+      const startM = pb.nowMins;
+      const endM = Math.min(1439, startM + totalMins);
+      return {
+        ...s,
+        postbirth: {
+          ...pb,
+          nowMins: endM,
+          activeNapStartMs: null,
+          activeNapAccumulatedSec: 0,
+          activeNapPaused: false,
+          logs: [
+            ...pb.logs,
             {
-              id: `m-clr-${Date.now()}`,
-              role: 'assistant',
-              time: 'Now',
-              text: 'Chat cleared! Ask anything about your **3-Trimester Plan** or **Post-Birth Nap & Feeding Schedule**.'
+              id: `log-nap-${Date.now()}`,
+              type: 'nap' as const,
+              startMins: startM,
+              endMins: endM,
+              detail: `${totalMins}m nap`
             }
-          ]
-        }))
-      }
-      onUpdateLLM={llmConfig => setState(s => ({ ...s, llmConfig }))}
-    />
-  );
+          ].sort((a, b) => a.startMins - b.startMins)
+        }
+      };
+    });
+  };
+
+  const activeSubTab = state.mode === 'pregnancy' ? state.pregnancyTab : state.postBirthTab;
 
   return (
     <div className="app-shell">
       <Header
         mode={state.mode}
         theme={state.theme}
+        parentName={state.parentName}
         babyPhoto={state.babyPhoto}
         pregnancy={state.pregnancy}
         postbirth={state.postbirth}
@@ -308,95 +333,110 @@ export default function App() {
         onToggleTheme={() => setState(s => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))}
         onOpenProfile={() => setProfileOpen(true)}
         onOpenPricing={() => setPricingOpen(true)}
-        onPrimaryAction={() => {
-          setDefaultLogType('nap');
-          setActionOpen(true);
-        }}
       />
 
-      <div className="workspace">
-        <main className="main-col">
-          <nav className="subtab-bar" aria-label="Section tabs">
-            <div className="subtabs" role="tablist">
-              {state.mode === 'pregnancy' ? (
-                <>
-                  {(
-                    [
-                      ['roadmap', '3-Trimester Journey'],
-                      ['prep', 'Nutrition & Nesting'],
-                      ['tools', 'Kicks & Contractions']
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      role="tab"
-                      aria-selected={state.pregnancyTab === id}
-                      className={`subtab ${state.pregnancyTab === id ? 'active' : ''}`}
-                      onClick={() => setState(s => ({ ...s, pregnancyTab: id }))}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={state.pregnancyTab === 'chat'}
-                    className={`subtab mobile-only ${state.pregnancyTab === 'chat' ? 'active' : ''}`}
-                    onClick={() => setState(s => ({ ...s, pregnancyTab: 'chat' }))}
-                  >
-                    Ask Companion
-                  </button>
-                </>
-              ) : (
-                <>
-                  {(
-                    [
-                      ['plan', "Today's Rhythm"],
-                      ['solids', 'First Tastes'],
-                      ['logs', 'Daily Diary'],
-                      ['guides', 'Gentle Guides']
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      role="tab"
-                      aria-selected={state.postBirthTab === id}
-                      className={`subtab ${state.postBirthTab === id ? 'active' : ''}`}
-                      onClick={() => setState(s => ({ ...s, postBirthTab: id }))}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={state.postBirthTab === 'chat'}
-                    className={`subtab mobile-only ${state.postBirthTab === 'chat' ? 'active' : ''}`}
-                    onClick={() => setState(s => ({ ...s, postBirthTab: 'chat' }))}
-                  >
-                    Ask Companion
-                  </button>
-                </>
-              )}
-            </div>
+      <div className="app-container" style={{ flex: 1, paddingTop: 4 }}>
+        {/* Clean Tablet/Desktop Pill Navigation (Mobile uses Thumb-Zone Bottom Bar) */}
+        <nav className="desktop-tab-strip" aria-label="Section tabs">
+          <div className="pill-tabs" role="tablist">
+            {state.mode === 'pregnancy' ? (
+              (
+                [
+                  ['roadmap', 'Today'],
+                  ['prep', 'Nourish'],
+                  ['tools', 'Kicks & 5-1-1'],
+                  ['chat', 'Ask']
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={state.pregnancyTab === id}
+                  className={`pill-tab ${state.pregnancyTab === id ? 'active' : ''}`}
+                  onClick={() => setState(s => ({ ...s, pregnancyTab: id }))}
+                >
+                  {label}
+                </button>
+              ))
+            ) : (
+              (
+                [
+                  ['plan', 'Today'],
+                  ['solids', 'First Tastes'],
+                  ['logs', 'Diary'],
+                  ['guides', 'Guides'],
+                  ['chat', 'Ask']
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={state.postBirthTab === id}
+                  className={`pill-tab ${state.postBirthTab === id ? 'active' : ''}`}
+                  onClick={() => setState(s => ({ ...s, postBirthTab: id }))}
+                >
+                  {label}
+                </button>
+              ))
+            )}
+          </div>
 
-            <button id="export-summary-btn" type="button" className="btn" onClick={() => setSummaryOpen(true)}>
+          <div className="row-wrap">
+            <button type="button" className="btn btn-ghost" onClick={() => setSummaryOpen(true)}>
               Doctor Notes
             </button>
-          </nav>
+            <button type="button" className="btn btn-ghost" onClick={() => setPricingOpen(true)}>
+              Plans
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setDefaultLogType('feed');
+                setActionOpen(true);
+              }}
+            >
+              + Log
+            </button>
+          </div>
+        </nav>
 
+        <main>
           {activeSubTab === 'chat' ? (
-            chatPanel
+            <AIChatPanel
+              mode={state.mode}
+              pregnancy={state.pregnancy}
+              postbirth={state.postbirth}
+              messages={state.messages}
+              llmConfig={state.llmConfig}
+              isSending={isSending}
+              onSend={handleSendChat}
+              onAction={handleChatAction}
+              onClear={() =>
+                setState(s => ({
+                  ...s,
+                  messages: [
+                    {
+                      id: `m-clr-${Date.now()}`,
+                      role: 'assistant',
+                      time: 'Now',
+                      text: `I'm right here whenever you need me, **${s.parentName}**.`
+                    }
+                  ]
+                }))
+              }
+              onUpdateLLM={llmConfig => setState(s => ({ ...s, llmConfig }))}
+            />
           ) : state.mode === 'pregnancy' ? (
             <PregnancySide
-              parentName={state.parentName}
               babyPhoto={state.babyPhoto}
               pregnancy={state.pregnancy}
               subTab={state.pregnancyTab}
               selectedTrimester={state.selectedTrimester}
               onSelectTrimester={t => setState(s => ({ ...s, selectedTrimester: t }))}
+              onSelectSubTab={tab => setState(s => ({ ...s, pregnancyTab: tab }))}
               onWeekChange={w =>
                 setState(s => ({
                   ...s,
@@ -452,14 +492,12 @@ export default function App() {
               }
               onOpenAddTask={() => setActionOpen(true)}
               onBabyArrived={handleBabyArrived}
-              onAskAI={handleSendChat}
             />
           ) : (
             <PostBirthSide
-              parentName={state.parentName}
-              babyPhoto={state.babyPhoto}
               postbirth={state.postbirth}
               subTab={state.postBirthTab}
+              onSelectTab={tab => setState(s => ({ ...s, postBirthTab: tab }))}
               onChangeCue={cue => setState(s => ({ ...s, postbirth: { ...s.postbirth, cueMode: cue } }))}
               onIncDiaper={kind =>
                 setState(s => ({
@@ -509,26 +547,6 @@ export default function App() {
                   }
                 }))
               }
-              onStartFresh={() =>
-                setState(s => ({
-                  ...s,
-                  postbirth: {
-                    ...s.postbirth,
-                    cueMode: 'normal',
-                    wetDiapers: 0,
-                    dirtyDiapers: 0,
-                    logs: [
-                      {
-                        id: `log-w-${Date.now()}`,
-                        type: 'wake',
-                        startMins: s.postbirth.baby.wakeTimeMins,
-                        endMins: s.postbirth.baby.wakeTimeMins,
-                        detail: 'Morning wake-up'
-                      }
-                    ]
-                  }
-                }))
-              }
               onStartNapTimer={() =>
                 setState(s => ({
                   ...s,
@@ -562,38 +580,7 @@ export default function App() {
                   };
                 })
               }
-              onStopAndSaveNapTimer={() =>
-                setState(s => {
-                  const pb = s.postbirth;
-                  const addSec =
-                    !pb.activeNapPaused && pb.activeNapStartMs !== null
-                      ? Math.max(0, Math.floor((Date.now() - pb.activeNapStartMs) / 1000))
-                      : 0;
-                  const totalMins = Math.max(1, Math.round((pb.activeNapAccumulatedSec + addSec) / 60));
-                  const startM = pb.nowMins;
-                  const endM = Math.min(1439, startM + totalMins);
-                  return {
-                    ...s,
-                    postbirth: {
-                      ...pb,
-                      nowMins: endM,
-                      activeNapStartMs: null,
-                      activeNapAccumulatedSec: 0,
-                      activeNapPaused: false,
-                      logs: [
-                        ...pb.logs,
-                        {
-                          id: `log-nap-${Date.now()}`,
-                          type: 'nap' as const,
-                          startMins: startM,
-                          endMins: endM,
-                          detail: `Live nap timer (${totalMins}m)`
-                        }
-                      ].sort((a, b) => a.startMins - b.startMins)
-                    }
-                  };
-                })
-              }
+              onStopAndSaveNapTimer={handleStopAndSaveNap}
               onDiscardNapTimer={() =>
                 setState(s => ({
                   ...s,
@@ -639,8 +626,6 @@ export default function App() {
             />
           )}
         </main>
-
-        <aside className="chat-aside">{chatPanel}</aside>
       </div>
 
       {pricingOpen && (
@@ -691,7 +676,7 @@ export default function App() {
                   id: `m-onboard-${Date.now()}`,
                   role: 'assistant',
                   time: 'Now',
-                  text: `Welcome, **${payload.parentName}**! Everything is lovingly personalized for **${payload.babyName}**. Ask anything anytime — I'm right here beside you.`
+                  text: `Welcome, **${payload.parentName}**! Everything is personalized for **${payload.babyName}**.`
                 }
               ]
             }))
@@ -783,41 +768,10 @@ export default function App() {
         onSelectPregnancyTab={tab => setState(s => ({ ...s, pregnancyTab: tab }))}
         onSelectPostBirthTab={tab => setState(s => ({ ...s, postBirthTab: tab }))}
         onPrimaryAction={() => {
-          setDefaultLogType('nap');
+          setDefaultLogType('feed');
           setActionOpen(true);
         }}
-        onStopAndSaveNap={() =>
-          setState(s => {
-            const pb = s.postbirth;
-            const addSec =
-              !pb.activeNapPaused && pb.activeNapStartMs !== null
-                ? Math.max(0, Math.floor((Date.now() - pb.activeNapStartMs) / 1000))
-                : 0;
-            const totalMins = Math.max(1, Math.round((pb.activeNapAccumulatedSec + addSec) / 60));
-            const startM = pb.nowMins;
-            const endM = Math.min(1439, startM + totalMins);
-            return {
-              ...s,
-              postbirth: {
-                ...pb,
-                nowMins: endM,
-                activeNapStartMs: null,
-                activeNapAccumulatedSec: 0,
-                activeNapPaused: false,
-                logs: [
-                  ...pb.logs,
-                  {
-                    id: `log-nap-${Date.now()}`,
-                    type: 'nap' as const,
-                    startMins: startM,
-                    endMins: endM,
-                    detail: `Live nap timer (${totalMins}m)`
-                  }
-                ].sort((a, b) => a.startMins - b.startMins)
-              }
-            };
-          })
-        }
+        onStopAndSaveNap={handleStopAndSaveNap}
       />
     </div>
   );

@@ -36,52 +36,52 @@ export const TRIMESTER_INFO: Record<1 | 2 | 3, TrimesterMeta> = {
     number: 1,
     title: 'Trimester 1',
     weeks: 'Weeks 1 – 13',
-    extraKcal: '+0 kcal/day (focus on nutrient density)',
-    protein: '71g+ / day',
-    water: '80 – 96 oz / day',
-    keyNutrients: 'Folate 400–800 mcg, Vitamin B6 (nausea), Choline 450 mg, Iron 27 mg',
+    extraKcal: '+0 kcal/day (IOM/ACOG singleton)',
+    protein: '71g+ / day (IOM RDA)',
+    water: '64 – 96 oz / day (8–12 cups, ACOG)',
+    keyNutrients: 'Folic acid 400–800 mcg (USPSTF/ACOG), Choline 450 mg, Iron 27 mg, Vitamin B6',
     focusText: 'Organ development, initial prenatal labs, nausea care, and genetic screening choices.'
   },
   2: {
     number: 2,
     title: 'Trimester 2',
     weeks: 'Weeks 14 – 27',
-    extraKcal: '+340 kcal/day',
-    protein: '71 – 85g / day',
-    water: '80 – 100 oz / day',
+    extraKcal: '+340 kcal/day (IOM/ACOG)',
+    protein: '71g+ / day (IOM RDA)',
+    water: '64 – 96 oz / day (8–12 cups, ACOG)',
     keyNutrients: 'Calcium 1,000 mg, Vitamin D 600 IU, Omega-3 DHA 200–300 mg, Iron 27 mg',
-    focusText: 'Anatomy ultrasound, glucose screening, pediatrician selection, and safe-sleep nursery setup.'
+    focusText: 'Anatomy ultrasound (18–22w), glucose screen (24–28w), pediatrician visit, and AAP safe-sleep setup.'
   },
   3: {
     number: 3,
     title: 'Trimester 3',
     weeks: 'Weeks 28 – 40+',
-    extraKcal: '+450 kcal/day',
-    protein: '85 – 100g / day',
-    water: '90 – 110 oz / day',
-    keyNutrients: 'Iron (baby stores 6-month supply), DHA, Fiber, Magnesium',
-    focusText: 'Daily kick counts, Tdap & RSV vaccines, GBS swab, car seat inspection, and postpartum plan.'
+    extraKcal: '+450 kcal/day (IOM/ACOG)',
+    protein: '71g+ / day (IOM RDA)',
+    water: '64 – 96 oz / day (8–12 cups, ACOG)',
+    keyNutrients: 'Iron 27 mg (fetal stores for ~6 mo), Choline 450 mg, DHA, Fiber',
+    focusText: 'Daily kick counts (28w+), Tdap (27–36w) & seasonal RSV (32–36w), GBS swab (36–37w), and postpartum shifts.'
   }
 };
 
 export const DEFAULT_TRIMESTER_TASKS: TrimesterTask[] = [
-  { id: 't1-1', trimester: 1, timing: 'Wks 4–8', category: 'Medical', title: 'Start daily prenatal vitamin (folate 400–800 mcg, iron, choline, DHA)', done: true },
-  { id: 't1-2', trimester: 1, timing: 'Wks 8–10', category: 'Medical', title: 'Complete first OB/midwife visit, blood panel & dating ultrasound', done: true },
-  { id: 't1-3', trimester: 1, timing: 'Wks 10–13', category: 'Screening', title: 'Discuss genetic screening options (NIPT / nuchal translucency scan)', done: true },
+  { id: 't1-1', trimester: 1, timing: 'Wks 4–8', category: 'Medical', title: 'Start daily prenatal vitamin (folic acid 400–800 mcg, iron 27 mg, choline, DHA — USPSTF/ACOG)', done: true },
+  { id: 't1-2', trimester: 1, timing: 'Wks 8–10', category: 'Medical', title: 'Complete first OB/midwife visit, blood panel & dating ultrasound (ACOG)', done: true },
+  { id: 't1-3', trimester: 1, timing: 'Wks 10–13', category: 'Screening', title: 'Discuss genetic screening options (NIPT / nuchal translucency scan — ACOG)', done: true },
   { id: 't1-4', trimester: 1, timing: 'Wks 8–13', category: 'Planning', title: 'Review maternity coverage, FMLA & parental leave timeline', done: true },
-  { id: 't1-5', trimester: 1, timing: 'Wks 6–13', category: 'Wellness', title: 'Prepare nausea-friendly snacks & confirm pregnancy-safe medications', done: true },
-  { id: 't2-1', trimester: 2, timing: 'Wks 18–22', category: 'Medical', title: 'Complete 20-week anatomy ultrasound scan', done: true },
-  { id: 't2-2', trimester: 2, timing: 'Wks 20–26', category: 'Baby Prep', title: 'Set up AAP safe-sleep space (firm flat crib/bassinet, room-sharing layout)', done: false },
-  { id: 't2-3', trimester: 2, timing: 'Wks 24–28', category: 'Medical', title: 'Complete gestational diabetes glucose screening & iron/hemoglobin check', done: false },
-  { id: 't2-4', trimester: 2, timing: 'Wks 22–27', category: 'Care Team', title: 'Interview & choose a pediatrician (prenatal meet-and-greet)', done: false },
+  { id: 't1-5', trimester: 1, timing: 'Wks 6–13', category: 'Wellness', title: 'Prepare nausea-friendly snacks & confirm pregnancy-safe medications (ACOG)', done: true },
+  { id: 't2-1', trimester: 2, timing: 'Wks 18–22', category: 'Medical', title: 'Complete 18–22 week anatomy ultrasound scan (ACOG)', done: true },
+  { id: 't2-2', trimester: 2, timing: 'Wks 20–26', category: 'Baby Prep', title: 'Set up AAP 2022 safe-sleep space (firm, flat non-inclined crib/bassinet; no weighted sacks)', done: false },
+  { id: 't2-3', trimester: 2, timing: 'Wks 24–28', category: 'Medical', title: 'Complete gestational diabetes glucose screening & iron/hemoglobin check (ACOG)', done: false },
+  { id: 't2-4', trimester: 2, timing: 'Wks 22–27', category: 'Care Team', title: 'Interview & choose a pediatrician (prenatal meet-and-greet — AAP)', done: false },
   { id: 't2-5', trimester: 2, timing: 'Wks 20–27', category: 'Feeding', title: 'Order insurance-covered breast pump or set up bottle/formula station', done: false },
   { id: 't2-6', trimester: 2, timing: 'Wks 24–27', category: 'Classes', title: 'Enroll in childbirth, infant CPR, and newborn care classes', done: false },
-  { id: 't3-1', trimester: 3, timing: 'Wks 27–36', category: 'Medical', title: 'Receive Tdap vaccine (27–36 wks) & ask about seasonal RSV vaccine (32–36 wks)', done: false },
-  { id: 't3-2', trimester: 3, timing: 'Wks 28+', category: 'Monitoring', title: 'Begin daily fetal kick counts (10 movements within 2 hours)', done: false },
-  { id: 't3-3', trimester: 3, timing: 'Wks 34–36', category: 'Safety', title: 'Install rear-facing infant car seat & get CPST safety check', done: false },
+  { id: 't3-1', trimester: 3, timing: 'Wks 27–36', category: 'Medical', title: 'Receive Tdap (27–36w) & discuss seasonal RSVpreF (32–36w, Sept–Jan) or infant nirsevimab (ACOG/CDC)', done: false },
+  { id: 't3-2', trimester: 3, timing: 'Wks 28+', category: 'Monitoring', title: 'Begin daily fetal kick counts (10 distinct movements within 2 hours — ACOG)', done: false },
+  { id: 't3-3', trimester: 3, timing: 'Wks 34–36', category: 'Safety', title: 'Install rear-facing infant car seat & get CPST safety check (AAP/NHTSA)', done: false },
   { id: 't3-4', trimester: 3, timing: 'Wks 35–37', category: 'Birth Prep', title: 'Pack hospital/birth bag & finalize 1-page birth preferences sheet', done: false },
-  { id: 't3-5', trimester: 3, timing: 'Wks 36–37', category: 'Medical', title: 'Complete Group B Strep (GBS) swab & review 5-1-1 labor call rule', done: false },
-  { id: 't3-6', trimester: 3, timing: 'Wks 34–39', category: 'Postpartum', title: 'Stock freezer meals & agree on Weeks 1–6 overnight sleep shifts', done: false }
+  { id: 't3-5', trimester: 3, timing: 'Wks 36–37', category: 'Medical', title: 'Complete Group B Strep (GBS) swab (36 0/7–37 6/7w — ACOG #797) & review 5-1-1 rule', done: false },
+  { id: 't3-6', trimester: 3, timing: 'Wks 34–39', category: 'Postpartum', title: 'Stock freezer meals & plan 4–5 hr uninterrupted overnight sleep shifts (perinatal mental health)', done: false }
 ];
 
 export const DEFAULT_HOSPITAL_BAG: ChecklistItem[] = [

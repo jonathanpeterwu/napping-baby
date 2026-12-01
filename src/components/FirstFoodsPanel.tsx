@@ -38,121 +38,123 @@ export function FirstFoodsPanel({
 
   return (
     <div className="stack-md">
-      {/* Progress & Top-9 Allergen Coverage Header */}
-      <section className="card card-pad stack-md">
+      {/* Borderless Pastel First Tastes & Allergens Banner */}
+      <section className="tile tile-solids stack-md">
         <div className="row-between" style={{ alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 220 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
             <img
               src={`${import.meta.env.BASE_URL}illustrations/feeding-cozy.jpg`}
-              alt="Watercolor ceramic baby bowl with avocado and berries"
+              alt="First tastes bowl"
               className="nursery-art"
             />
-            <div>
-              <h2 className="card-title">{baby.name}'s First Foods &amp; Allergens</h2>
-              <p className="muted">
-                Gentle iron-rich tastes &amp; early allergen introductions around 6 months (no honey under age 1).
-              </p>
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{ fontSize: '1.15rem' }}>{baby.name}'s First Tastes</h2>
+              <div style={{ fontSize: 12.5, opacity: 0.82 }}>
+                LEAP / AAP: iron-rich tastes &amp; early allergens ~6m (no honey &lt;12m)
+              </div>
             </div>
           </div>
-          <span className="badge badge-solids tabular">
-            {triedCount} / {FIRST_FOODS.length} tried
+          <span className="soft-pill tabular">
+            {triedCount}/{FIRST_FOODS.length}
           </span>
         </div>
 
-        <div className="progress-track">
-          <div className="progress-fill" style={{ width: `${Math.round((triedCount / FIRST_FOODS.length) * 100)}%` }} />
-        </div>
-
-        <div className="stack-sm">
-          <div className="row-between">
-            <strong style={{ fontSize: 12.5 }}>Top-9 Allergen Exposure ({triedAllergens.size} / 9)</strong>
-            <button
-              type="button"
-              className="btn-link"
-              onClick={() => onAskAI(`How should we safely introduce top allergens to ${baby.name}?`)}
-            >
-              Ask AI about allergens
-            </button>
-          </div>
-          <div className="row-wrap">
-            {TOP_9_ALLERGENS.map(a => {
-              const exposed = triedAllergens.has(a);
-              return (
-                <span key={a} className={`badge ${exposed ? 'badge-success' : ''}`}>
-                  {exposed ? '✓ ' : ''}
-                  {a}
-                </span>
-              );
-            })}
-          </div>
+        <div className="row-wrap" style={{ gap: 6 }}>
+          {TOP_9_ALLERGENS.map(a => {
+            const exposed = triedAllergens.has(a);
+            return (
+              <span
+                key={a}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  background: exposed ? 'var(--success)' : 'var(--tile-icon-bg)',
+                  color: exposed ? '#ffffff' : 'inherit',
+                  opacity: exposed ? 1 : 0.8
+                }}
+              >
+                {exposed ? '✓ ' : ''}
+                {a}
+              </span>
+            );
+          })}
         </div>
       </section>
 
-      {/* Filter Bar + Food Cards */}
-      <section className="card">
-        <div className="card-header">
-          <div className="row-wrap">
-            {(
-              [
-                ['all', 'All Foods'],
-                ['iron', 'Iron-Rich'],
-                ['allergens', 'Top-9 Allergens'],
-                ['untried', 'Untried']
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={`cue-pill ${filter === id ? 'active' : ''}`}
-                onClick={() => setFilter(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <span className="muted">Showing {show9mGuide ? '9m+ pincer grasp' : '6m+ palmar grasp'} serving prep</span>
-        </div>
+      {/* Filter Pills */}
+      <div className="cue-strip">
+        {(
+          [
+            ['all', 'All'],
+            ['iron', 'Iron-Rich'],
+            ['allergens', 'Top-9 Allergens'],
+            ['untried', 'Untried']
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={`cue-pill ${filter === id ? 'active' : ''}`}
+            onClick={() => setFilter(id)}
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="cue-pill"
+          onClick={() => onAskAI(`How should we safely introduce top allergens to ${baby.name}?`)}
+        >
+          Ask Allergen Guide →
+        </button>
+      </div>
 
+      {/* Clean Food Checklist Card */}
+      <section className="tile-card">
         <div className="list-divide">
           {visible.map(food => {
             const st = triedFoods[food.id] || { tried: false, reaction: 'none' };
             return (
               <div key={food.id} className="list-row">
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', flex: 1 }}>
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 12, cursor: 'pointer', flex: 1 }}>
                   <input
                     type="checkbox"
                     checked={st.tried}
                     onChange={() => onToggleFood(food.id)}
-                    style={{ marginTop: 3, accentColor: 'var(--primary)' }}
+                    style={{ width: 18, height: 18, marginTop: 2, accentColor: 'var(--primary)', flexShrink: 0 }}
                   />
-                  <div className="stack-sm" style={{ gap: 4 }}>
-                    <div className="row-wrap">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="row-wrap" style={{ gap: 6 }}>
                       <strong
                         style={{
+                          fontSize: 14,
                           textDecoration: st.tried ? 'line-through' : 'none',
-                          color: st.tried ? 'var(--ink-muted)' : 'var(--ink)'
+                          opacity: st.tried ? 0.55 : 1
                         }}
                       >
                         {food.name}
                       </strong>
-                      {food.ironRich && <span className="badge badge-feed">Iron-Rich</span>}
-                      {food.allergen && <span className="badge badge-warning">Allergen: {food.allergen}</span>}
+                      {food.ironRich && <span className="badge badge-feed">Iron</span>}
+                      {food.allergen && <span className="badge badge-warning">{food.allergen}</span>}
                     </div>
-                    <p className="muted">{show9mGuide ? food.serve9m : food.serve6m}</p>
+                    <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                      {show9mGuide ? food.serve9m : food.serve6m}
+                    </div>
                   </div>
                 </label>
 
-                <div className="row-wrap" style={{ flexShrink: 0 }}>
-                  {st.tried && (
-                    <button
-                      type="button"
-                      className={`btn ${st.reaction === 'watch' ? 'badge-warning' : ''}`}
-                      onClick={() => onToggleReaction(food.id)}
-                    >
-                      {st.reaction === 'watch' ? '⚠ Watch Reaction' : '✓ No Reaction'}
-                    </button>
-                  )}
-                </div>
+                {st.tried && (
+                  <button
+                    type="button"
+                    className={`badge ${st.reaction === 'watch' ? 'badge-warning' : 'badge-success'}`}
+                    style={{ border: 0, cursor: 'pointer', flexShrink: 0 }}
+                    onClick={() => onToggleReaction(food.id)}
+                  >
+                    {st.reaction === 'watch' ? '⚠ Watch' : '✓ Fine'}
+                  </button>
+                )}
               </div>
             );
           })}
