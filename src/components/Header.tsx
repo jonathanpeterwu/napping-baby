@@ -5,6 +5,7 @@ import type { AppMode, PostBirthState, PregnancyState } from '../types';
 interface HeaderProps {
   mode: AppMode;
   theme: 'light' | 'dark';
+  babyPhoto: string | null;
   pregnancy: PregnancyState;
   postbirth: PostBirthState;
   onModeChange: (mode: AppMode) => void;
@@ -17,6 +18,7 @@ interface HeaderProps {
 export function Header({
   mode,
   theme,
+  babyPhoto,
   pregnancy,
   postbirth,
   onModeChange,
@@ -28,6 +30,9 @@ export function Header({
   const isPreg = mode === 'pregnancy';
   const tri = getTrimesterForWeek(pregnancy.currentWeek);
   const daysLeft = Math.max(0, (40 - pregnancy.currentWeek) * 7);
+  const baseUrl = import.meta.env.BASE_URL;
+  const avatarSrc =
+    babyPhoto || (isPreg ? `${baseUrl}illustrations/pregnancy-bloom.jpg` : `${baseUrl}illustrations/nap-moon.jpg`);
 
   return (
     <header className="site-header">
@@ -68,10 +73,19 @@ export function Header({
         </div>
 
         <div className="header-actions">
-          <button id="profile-pill-btn" type="button" className="btn btn-pill tabular" onClick={onOpenProfile}>
-            {isPreg
-              ? `Week ${pregnancy.currentWeek} · T${tri} · ${daysLeft === 0 ? 'Due' : `${daysLeft}d left`}`
-              : `${postbirth.baby.name} · ${formatAgeText(postbirth.baby)} · ${formatClock(postbirth.nowMins)}`}
+          <button
+            id="profile-pill-btn"
+            type="button"
+            className="btn btn-pill tabular"
+            style={{ paddingLeft: 6 }}
+            onClick={onOpenProfile}
+          >
+            <img src={avatarSrc} alt="Baby avatar" className="avatar-sm" />
+            <span>
+              {isPreg
+                ? `Week ${pregnancy.currentWeek} · T${tri} · ${daysLeft === 0 ? 'Due' : `${daysLeft}d left`}`
+                : `${postbirth.baby.name} · ${formatAgeText(postbirth.baby)} · ${formatClock(postbirth.nowMins)}`}
+            </span>
           </button>
 
           <button id="plans-btn" type="button" className="btn btn-ghost" onClick={onOpenPricing}>

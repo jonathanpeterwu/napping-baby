@@ -92,9 +92,9 @@ export function AIChatPanel({
 
   return (
     <div className="card chat-card">
-      <div className="card-header" style={{ padding: '12px 16px' }}>
+      <div className="card-header" style={{ padding: '14px 18px' }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 600, fontSize: 13.5 }}>AI Maternal &amp; Baby Advisor</div>
+          <div className="font-serif" style={{ fontWeight: 600, fontSize: 16 }}>Your Caring Companion</div>
           <div className="muted" style={{ fontSize: 12 }}>
             {contextLine}
           </div>

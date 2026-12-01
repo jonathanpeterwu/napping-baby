@@ -3,6 +3,8 @@ import { getTrimesterForWeek, getWeekMilestone, TRIMESTER_INFO } from '../data/p
 import type { PregnancyState, PregnancySubTab } from '../types';
 
 interface PregnancySideProps {
+  parentName: string;
+  babyPhoto: string | null;
   pregnancy: PregnancyState;
   subTab: PregnancySubTab;
   selectedTrimester: 1 | 2 | 3;
@@ -20,6 +22,8 @@ interface PregnancySideProps {
 }
 
 export function PregnancySide({
+  parentName,
+  babyPhoto,
   pregnancy,
   subTab,
   selectedTrimester,
@@ -65,12 +69,14 @@ export function PregnancySide({
           <div className="row-between" style={{ alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, flex: 1, minWidth: 230 }}>
               <img
-                src={`${import.meta.env.BASE_URL}illustrations/pregnancy-bloom.jpg`}
-                alt="Soft watercolor peach blossom illustration"
+                src={babyPhoto || `${import.meta.env.BASE_URL}illustrations/pregnancy-bloom.jpg`}
+                alt={`${pregnancy.babyNickname} photo`}
                 className="nursery-art-lg"
+                style={{ borderRadius: babyPhoto ? '50%' : 24 }}
               />
               <div className="stack-sm">
                 <div className="row-wrap">
+                  <span className="muted" style={{ fontWeight: 600 }}>Hello, {parentName}</span>
                   <span className="badge badge-sleep">
                     {currentTriInfo.title} · {currentTriInfo.weeks}
                   </span>

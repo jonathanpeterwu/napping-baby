@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { minsToTimeInput, timeInputToMins } from '../engine/scheduleEngine';
 import type {
   AppMode,
@@ -9,24 +9,37 @@ import type {
   PostBirthState,
   PregnancyState
 } from '../types';
+import { resizePhotoToDataUrl } from '../utils/imageResize';
 
 interface ProfileModalProps {
   mode: AppMode;
+  parentName: string;
+  babyPhoto: string | null;
   pregnancy: PregnancyState;
   postbirth: PostBirthState;
   onClose: () => void;
+  onReopenOnboarding: () => void;
+  onUpdateIdentity: (parentName: string, babyPhoto: string | null) => void;
   onSavePregnancy: (data: { babyNickname: string; currentWeek: number; feedingPlan: FeedingPlan }) => void;
   onSavePostBirth: (baby: BabyProfile, nowMins: number) => void;
 }
 
 export function ProfileModal({
   mode,
+  parentName: initParentName,
+  babyPhoto: initPhoto,
   pregnancy,
   postbirth,
   onClose,
+  onReopenOnboarding,
+  onUpdateIdentity,
   onSavePregnancy,
   onSavePostBirth
 }: ProfileModalProps) {
+  const [parentName, setParentName] = useState(initParentName || 'Mama');
+  const [photo, setPhoto] = useState<string | null>(initPhoto);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
   // Pregnancy fields
   const [nick, setNick] = useState(pregnancy.babyNickname);
   const [week, setWeek] = useState(pregnancy.currentWeek);
@@ -42,8 +55,24 @@ export function ProfileModal({
   const [feedingType, setFeedingType] = useState<FeedingStyle>(postbirth.baby.feedingType);
   const [startedSolids, setStartedSolids] = useState(postbirth.baby.startedSolids);
 
+  const baseUrl = import.meta.env.BASE_URL;
+  const avatarPreview =
+    photo || (mode === 'pregnancy' ? `${baseUrl}illustrations/pregnancy-bloom.jpg` : `${baseUrl}illustrations/nap-moon.jpg`);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      const url = await resizePhotoToDataUrl(f, 256, 0.85);
+      setPhoto(url);
+    } catch {
+      // ignore invalid file
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    onUpdateIdentity(parentName.trim() || 'Mama', photo);
     if (mode === 'pregnancy') {
       onSavePregnancy({
         babyNickname: nick.trim() || 'Baby',
@@ -72,14 +101,41 @@ export function ProfileModal({
       <div className="modal-panel stack-md">
         <div className="row-between">
           <h2 className="card-title">
-            {mode === 'pregnancy' ? 'Pregnancy Profile (Free 3-Trimester Plan)' : 'Post-Birth Baby Profile'}
+            {mode === 'pregnancy' ? 'Pregnancy & Baby Profile' : "Baby's Profile & Photo"}
           </h2>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             ✕
           </button>
         </div>
 
+        {/* Baby Photo Picker */}
+        <div className="row-between" style={{ padding: '10px 12px', borderRadius: 18, background: 'var(--surface-subtle)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <img src={avatarPreview} alt="Baby preview" className="avatar-md" />
+            <div>
+              <strong style={{ fontSize: 13 }}>Baby Photo</strong>
+              <div className="muted" style={{ fontSize: 12 }}>Saved privately on this device</div>
+            </div>
+          </div>
+          <div className="row-wrap">
+            <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFileChange} />
+            <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
+              {photo ? 'Change' : 'Upload'}
+            </button>
+            {photo && (
+              <button type="button" className="btn btn-ghost" onClick={() => setPhoto(null)}>
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+
         <form className="stack-md" onSubmit={handleSubmit}>
+          <div className="field">
+            <label htmlFor="prof-parent">Your Name / Role</label>
+            <input id="prof-parent" className="input" value={parentName} onChange={e => setParentName(e.target.value)} required />
+          </div>
+
           {mode === 'pregnancy' ? (
             <>
               <div className="field">
@@ -196,13 +252,25 @@ export function ProfileModal({
             </>
           )}
 
-          <div className="row-wrap" style={{ justifyContent: 'flex-end' }}>
-            <button type="button" className="btn" onClick={onClose}>
-              Cancel
+          <div className="row-between" style={{ paddingTop: 4 }}>
+            <button
+              type="button"
+              className="btn-link"
+              onClick={() => {
+                onClose();
+                onReopenOnboarding();
+              }}
+            >
+              Re-open Welcome Onboarding
             </button>
-            <button type="submit" className="btn btn-primary">
-              Save Changes
-            </button>
+            <div className="row-wrap">
+              <button type="button" className="btn" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary">
+                Save Changes
+              </button>
+            </div>
           </div>
         </form>
       </div>

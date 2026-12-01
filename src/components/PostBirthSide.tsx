@@ -13,6 +13,8 @@ import type { CueModeId, LogEventType, PostBirthState, PostBirthSubTab, Schedule
 import { FirstFoodsPanel } from './FirstFoodsPanel';
 
 interface PostBirthSideProps {
+  parentName: string;
+  babyPhoto: string | null;
   postbirth: PostBirthState;
   subTab: PostBirthSubTab;
   onChangeCue: (cue: CueModeId) => void;
@@ -149,6 +151,8 @@ function SweetSpotRing({
 }
 
 export function PostBirthSide({
+  parentName,
+  babyPhoto,
   postbirth,
   subTab,
   onChangeCue,
@@ -244,189 +248,221 @@ export function PostBirthSide({
     const endM = 1260; // 9 PM
     const span = endM - startM;
     const pct = (m: number) => Math.max(0, Math.min(100, ((m - startM) / span) * 100));
+    const babyAvatar = babyPhoto || `${import.meta.env.BASE_URL}illustrations/nap-moon.jpg`;
 
     return (
       <div className="stack-md">
+        {/* Warm Editorial Mother Greeting Strip with Baby's Photo */}
+        <section className="card-bezel">
+          <div className="card-bezel-inner row-between" style={{ padding: '16px 20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+              <img
+                src={babyAvatar}
+                alt={postbirth.baby.name}
+                className="nursery-art"
+                style={{ width: 64, height: 64, borderRadius: babyPhoto ? '50%' : 22 }}
+              />
+              <div className="stack-sm" style={{ gap: 2 }}>
+                <span className="eyebrow">
+                  {postbirth.baby.name}'s Cozy Day · {formatAgeText(postbirth.baby)}
+                </span>
+                <h2 style={{ fontSize: '1.35rem', lineHeight: 1.2 }}>
+                  Hello, {parentName} — {postbirth.baby.name} is doing beautifully
+                </h2>
+                <span className="muted">
+                  Awake {formatDuration(plan.awakeSoFarMins)} · Bedtime nestled around {formatClock(plan.bedtimePrediction.startMins)}
+                </span>
+              </div>
+            </div>
+            <div className="row-wrap">
+              <button type="button" className="btn tabular" onClick={() => onIncDiaper('wet')}>
+                + Wet ({postbirth.wetDiapers})
+              </button>
+              <button type="button" className="btn tabular" onClick={() => onIncDiaper('dirty')}>
+                + Dirty ({postbirth.dirtyDiapers})
+              </button>
+            </div>
+          </div>
+        </section>
+
         {/* Live Active Nap Timer Banner (when running or paused) */}
         {isTimerActive && (
-          <section
-            className="card card-pad stack-sm"
-            style={{ background: 'var(--sleep-soft)', borderColor: 'var(--sleep-border)' }}
-          >
-            <div className="row-between">
-              <span className="row-wrap" style={{ color: 'var(--sleep)', fontWeight: 700 }}>
-                <span className="dot dot-sleep" />
-                {postbirth.activeNapPaused
-                  ? `Nap paused · ${postbirth.baby.name}`
-                  : `Sweet dreams, ${postbirth.baby.name}`}
-              </span>
-              <span className={`badge ${napPhase.badgeCls}`}>{napPhase.label}</span>
-            </div>
-            <div className="row-between" style={{ alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <img
-                  src={`${import.meta.env.BASE_URL}illustrations/nap-moon.jpg`}
-                  alt="Sleeping bunny on a cloud"
-                  className="nursery-art"
-                />
-                <SweetSpotRing
-                  progress={elapsedNapSec / 5400}
-                  centerTop={`${elapsedNapMins}m`}
-                  centerSub="asleep"
-                  strokeColor="var(--sleep)"
-                />
-                <div>
-                  <div className="tabular" style={{ fontSize: '1.85rem', fontWeight: 700, lineHeight: 1.1 }}>
-                    {formatTimerHMS(elapsedNapSec)}
-                  </div>
-                  <p className="muted" style={{ marginTop: 4 }}>
-                    {napPhase.tip}
-                  </p>
-                </div>
+          <section className="card-bezel" style={{ background: 'var(--sleep-soft)' }}>
+            <div
+              className="card-bezel-inner stack-sm"
+              style={{ background: 'color-mix(in srgb, var(--surface) 88%, var(--sleep-soft))', padding: '18px 20px' }}
+            >
+              <div className="row-between">
+                <span className="row-wrap" style={{ color: 'var(--sleep)', fontWeight: 700 }}>
+                  <span className="dot dot-sleep" />
+                  {postbirth.activeNapPaused
+                    ? `Nap paused · ${postbirth.baby.name}`
+                    : `Sweet dreams, ${postbirth.baby.name}`}
+                </span>
+                <span className={`badge ${napPhase.badgeCls}`}>{napPhase.label}</span>
               </div>
-              <div className="row-wrap">
-                <button type="button" className="btn" onClick={onTogglePauseNapTimer}>
-                  {postbirth.activeNapPaused ? 'Resume' : 'Pause'}
-                </button>
-                <button type="button" className="btn btn-primary" onClick={onStopAndSaveNapTimer}>
-                  Woke Up &amp; Save
-                </button>
-                <button type="button" className="btn btn-ghost" onClick={onDiscardNapTimer}>
-                  Discard
-                </button>
+              <div className="row-between" style={{ alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <img
+                    src={babyAvatar}
+                    alt="Sleeping baby"
+                    className="nursery-art"
+                    style={{ borderRadius: babyPhoto ? '50%' : 22 }}
+                  />
+                  <SweetSpotRing
+                    progress={elapsedNapSec / 5400}
+                    centerTop={`${elapsedNapMins}m`}
+                    centerSub="asleep"
+                    strokeColor="var(--sleep)"
+                  />
+                  <div>
+                    <div className="tabular" style={{ fontSize: '1.85rem', fontWeight: 700, lineHeight: 1.1 }}>
+                      {formatTimerHMS(elapsedNapSec)}
+                    </div>
+                    <p className="muted" style={{ marginTop: 4 }}>
+                      {napPhase.tip}
+                    </p>
+                  </div>
+                </div>
+                <div className="row-wrap">
+                  <button type="button" className="btn" onClick={onTogglePauseNapTimer}>
+                    {postbirth.activeNapPaused ? 'Resume' : 'Pause'}
+                  </button>
+                  <button type="button" className="btn btn-primary" onClick={onStopAndSaveNapTimer}>
+                    Woke Up &amp; Save
+                  </button>
+                  <button type="button" className="btn btn-ghost" onClick={onDiscardNapTimer}>
+                    Discard
+                  </button>
+                </div>
               </div>
             </div>
           </section>
         )}
 
-        {/* Warm Greeting + Cues & Quick Diapers Bar */}
-        <div className="card card-pad row-between" style={{ padding: '14px 18px' }}>
-          <div className="row-wrap">
-            <strong style={{ fontSize: 13 }}>How is {postbirth.baby.name} feeling?</strong>
-            {CUE_MODES.map(c => (
-              <button
-                key={c.id}
-                type="button"
-                className={`cue-pill ${postbirth.cueMode === c.id ? 'active' : ''}`}
-                onClick={() => onChangeCue(c.id)}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-          <div className="row-wrap">
-            <button type="button" className="btn tabular" onClick={() => onIncDiaper('wet')}>
-              + Wet ({postbirth.wetDiapers})
+        {/* Gentle Cue Selector */}
+        <div className="card card-pad row-wrap" style={{ padding: '12px 18px' }}>
+          <strong style={{ fontSize: 13 }}>How is {postbirth.baby.name} feeling?</strong>
+          {CUE_MODES.map(c => (
+            <button
+              key={c.id}
+              type="button"
+              className={`cue-pill ${postbirth.cueMode === c.id ? 'active' : ''}`}
+              onClick={() => onChangeCue(c.id)}
+            >
+              {c.label}
             </button>
-            <button type="button" className="btn tabular" onClick={() => onIncDiaper('dirty')}>
-              + Dirty ({postbirth.dirtyDiapers})
-            </button>
-          </div>
+          ))}
         </div>
 
-        {/* Next Nap (with SweetSpot Ring) & Next Feed Hero Cards */}
+        {/* Double-Bezel Hero Cards: Next Cozy Nap & Next Nurture Feed */}
         <div className="grid-2">
-          <article className="card card-pad stack-md" style={{ justifyContent: 'space-between' }}>
-            <div className="stack-sm">
-              <div className="row-between">
-                <span className="row-wrap" style={{ color: 'var(--sleep)', fontWeight: 600, fontSize: 12.5 }}>
-                  <span className="dot dot-sleep" />
-                  {nextSleep.type === 'bedtime' ? 'Suggested Bedtime' : `SweetSpot · ${nextSleep.label}`}
-                </span>
-                <span className={`badge tabular ${napB.cls || 'badge-sleep'}`}>{napB.text}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <SweetSpotRing
-                  progress={wwProgress}
-                  centerTop={formatDuration(plan.awakeSoFarMins)}
-                  centerSub={`of ${formatDuration(wwTarget)}`}
-                  strokeColor={ringColor}
-                />
-                <div className="stack-sm" style={{ gap: 4, minWidth: 0 }}>
-                  <strong className="tabular" style={{ fontSize: '1.25rem' }}>
-                    {formatClock(nextSleep.startMins)} – {formatClock(nextSleep.startMins + 15)}
-                  </strong>
-                  <p className="muted">{nextSleep.rationale}</p>
+          <article className="card-bezel">
+            <div className="card-bezel-inner stack-md" style={{ height: '100%', justifyContent: 'space-between' }}>
+              <div className="stack-sm">
+                <div className="row-between">
+                  <span className="row-wrap" style={{ color: 'var(--sleep)', fontWeight: 700, fontSize: 13 }}>
+                    <span className="dot dot-sleep" />
+                    {nextSleep.type === 'bedtime' ? 'Cozy Bedtime' : `Cozy Nap Window · ${nextSleep.label}`}
+                  </span>
+                  <span className={`badge tabular ${napB.cls || 'badge-sleep'}`}>{napB.text}</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <SweetSpotRing
+                    progress={wwProgress}
+                    centerTop={formatDuration(plan.awakeSoFarMins)}
+                    centerSub={`of ${formatDuration(wwTarget)}`}
+                    strokeColor={ringColor}
+                  />
+                  <div className="stack-sm" style={{ gap: 4, minWidth: 0 }}>
+                    <strong className="tabular font-serif" style={{ fontSize: '1.35rem' }}>
+                      {formatClock(nextSleep.startMins)} – {formatClock(nextSleep.startMins + 15)}
+                    </strong>
+                    <p className="muted">{nextSleep.rationale}</p>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div className="stack-sm" style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-              <div className="row-between">
-                <div className="row-wrap">
-                  {!isTimerActive && (
+              <div className="stack-sm" style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                <div className="row-between">
+                  <div className="row-wrap">
+                    {!isTimerActive && (
+                      <button
+                        id="start-nap-timer-btn"
+                        type="button"
+                        className="btn btn-primary btn-with-trail"
+                        onClick={() => {
+                          void triggerHaptic('medium');
+                          onStartNapTimer();
+                        }}
+                      >
+                        <span>Start Nap</span>
+                        <span className="btn-trail-icon" aria-hidden="true">☾</span>
+                      </button>
+                    )}
                     <button
-                      id="start-nap-timer-btn"
                       type="button"
-                      className="btn btn-primary"
-                      onClick={() => {
-                        void triggerHaptic('medium');
-                        onStartNapTimer();
+                      className="btn"
+                      onClick={async () => {
+                        void triggerHaptic('light');
+                        const res = await scheduleNapReminder(
+                          postbirth.baby.name,
+                          nextSleep.label,
+                          Math.max(10, nextSleep.startMins - postbirth.nowMins)
+                        );
+                        setReminderStatus(res.message);
                       }}
                     >
-                      ▶ Start Nap Timer
+                      Gentle Reminder
                     </button>
-                  )}
+                    <button type="button" className="btn btn-ghost" onClick={() => onOpenLog('nap')}>
+                      Add Past
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    className="btn"
-                    onClick={async () => {
-                      void triggerHaptic('light');
-                      const res = await scheduleNapReminder(
-                        postbirth.baby.name,
-                        nextSleep.label,
-                        Math.max(10, nextSleep.startMins - postbirth.nowMins)
-                      );
-                      setReminderStatus(res.message);
-                    }}
+                    className="btn-link"
+                    onClick={() =>
+                      onAskAI(`Why is ${postbirth.baby.name}'s next nap suggested at ${formatClock(nextSleep.startMins)}?`)
+                    }
                   >
-                    Remind Me
-                  </button>
-                  <button type="button" className="btn" onClick={() => onOpenLog('nap')}>
-                    Log Past
+                    Ask why
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn-link"
-                  onClick={() =>
-                    onAskAI(`Why is ${postbirth.baby.name}'s next nap suggested at ${formatClock(nextSleep.startMins)}?`)
-                  }
-                >
-                  Ask AI why
-                </button>
+                {reminderStatus && <span className="muted" style={{ fontSize: 11.5 }}>{reminderStatus}</span>}
               </div>
-              {reminderStatus && <span className="muted" style={{ fontSize: 11.5 }}>{reminderStatus}</span>}
             </div>
           </article>
 
-          <article className="card card-pad stack-md" style={{ justifyContent: 'space-between' }}>
-            <div className="stack-sm">
-              <div className="row-between">
-                <span className="row-wrap" style={{ color: 'var(--feed)', fontWeight: 600, fontSize: 12.5 }}>
-                  <span className="dot dot-feed" />
-                  {nextFeed ? `Next Suggested ${nextFeed.label}` : 'Next Feed'}
-                </span>
-                <span className={`badge tabular ${feedB.cls || 'badge-feed'}`}>{feedB.text}</span>
+          <article className="card-bezel">
+            <div className="card-bezel-inner stack-md" style={{ height: '100%', justifyContent: 'space-between' }}>
+              <div className="stack-sm">
+                <div className="row-between">
+                  <span className="row-wrap" style={{ color: 'var(--feed)', fontWeight: 700, fontSize: 13 }}>
+                    <span className="dot dot-feed" />
+                    {nextFeed ? `Bottle or Nurse · ${nextFeed.label}` : 'Next Feed'}
+                  </span>
+                  <span className={`badge tabular ${feedB.cls || 'badge-feed'}`}>{feedB.text}</span>
+                </div>
+                <div className="row-between" style={{ alignItems: 'baseline' }}>
+                  <strong className="tabular font-serif" style={{ fontSize: '1.35rem' }}>
+                    {nextFeed ? `${formatClock(nextFeed.startMins)} – ${formatClock(nextFeed.startMins + 25)}` : 'On demand'}
+                  </strong>
+                  <span className="muted tabular">{bracket.bottleOz}</span>
+                </div>
+                <p className="muted">{nextFeed?.rationale || bracket.feedIntervalText}</p>
               </div>
-              <div className="row-between" style={{ alignItems: 'baseline' }}>
-                <strong className="tabular" style={{ fontSize: '1.35rem' }}>
-                  {nextFeed ? `${formatClock(nextFeed.startMins)} – ${formatClock(nextFeed.startMins + 25)}` : 'On demand'}
-                </strong>
-                <span className="muted tabular">{bracket.bottleOz}</span>
+              <div className="row-between" style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                <button type="button" className="btn" onClick={() => onOpenLog('feed')}>
+                  Record Feed
+                </button>
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => onAskAI(`Tell me about ${postbirth.baby.name}'s daily feeding and solids plan.`)}
+                >
+                  Feeding tips
+                </button>
               </div>
-              <p className="muted">{nextFeed?.rationale || bracket.feedIntervalText}</p>
-            </div>
-            <div className="row-between" style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-              <button type="button" className="btn" onClick={() => onOpenLog('feed')}>
-                Log Feed
-              </button>
-              <button
-                type="button"
-                className="btn-link"
-                onClick={() => onAskAI(`Tell me about ${postbirth.baby.name}'s daily feeding and solids plan.`)}
-              >
-                Ask AI about feeding
-              </button>
             </div>
           </article>
         </div>

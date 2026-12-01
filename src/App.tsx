@@ -3,6 +3,7 @@ import { AIChatPanel } from './components/AIChatPanel';
 import { Header } from './components/Header';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { ActionModal, ProfileModal, SummaryModal } from './components/Modals';
+import { OnboardingFlow } from './components/OnboardingFlow';
 import { PostBirthSide } from './components/PostBirthSide';
 import { PregnancySide } from './components/PregnancySide';
 import { PricingModal } from './components/PricingModal';
@@ -22,7 +23,7 @@ import type {
   ScheduleItem
 } from './types';
 
-const STORAGE_KEY = 'nurturerhythm_react_v1';
+const STORAGE_KEY = 'nurturerhythm_react_v2';
 
 const DEFAULT_TRIED_FOODS = {
   avocado: { tried: true, reaction: 'none' as const },
@@ -43,6 +44,9 @@ function createInitialState(): AppState {
   };
 
   return {
+    hasOnboarded: false,
+    parentName: 'Mama',
+    babyPhoto: null,
     theme: 'light',
     mode: 'pregnancy',
     pregnancyTab: 'roadmap',
@@ -75,8 +79,8 @@ function createInitialState(): AppState {
         id: 'm-welcome',
         role: 'assistant',
         time: 'Now',
-        text: `Welcome to **NurtureRhythm**! All three trimesters of the **Pregnancy Planning Side** and the **Post-Birth Nap & Feeding Side** are included free.\n\nYou're currently viewing **Week 24 (Trimester 2)**. Ask about prenatal milestones, nutrition, kick counts, or try *"Add pack swaddles to T3"*. Switch to **Post-Birth** anytime at the top!`,
-        actions: [{ label: 'Preview Post-Birth Side', type: 'switch_mode', value: 'postbirth' }]
+        text: `Welcome to **NurtureRhythm**, Mama! All three trimesters of your pregnancy journey and your post-birth nap & feeding companion live peacefully in one place.\n\nAsk anything about milestones, short naps, gentle feeds, or type *"Start nap timer"* or *"Log 5 oz bottle now"*.`,
+        actions: [{ label: 'Visit Post-Birth Side', type: 'switch_mode', value: 'postbirth' }]
       }
     ],
     llmConfig: {
@@ -94,6 +98,9 @@ function loadInitialState(): AppState {
       const parsed = JSON.parse(raw) as AppState;
       return {
         ...parsed,
+        hasOnboarded: parsed.hasOnboarded ?? true,
+        parentName: parsed.parentName || 'Mama',
+        babyPhoto: parsed.babyPhoto ?? null,
         postbirth: {
           ...parsed.postbirth,
           activeNapStartMs: parsed.postbirth.activeNapStartMs ?? null,
@@ -294,6 +301,7 @@ export default function App() {
       <Header
         mode={state.mode}
         theme={state.theme}
+        babyPhoto={state.babyPhoto}
         pregnancy={state.pregnancy}
         postbirth={state.postbirth}
         onModeChange={setMode}
@@ -314,9 +322,9 @@ export default function App() {
                 <>
                   {(
                     [
-                      ['roadmap', '3-Trimester Roadmap'],
-                      ['prep', 'Nutrition & Prep'],
-                      ['tools', 'Kick & Contraction Tools']
+                      ['roadmap', '3-Trimester Journey'],
+                      ['prep', 'Nutrition & Nesting'],
+                      ['tools', 'Kicks & Contractions']
                     ] as const
                   ).map(([id, label]) => (
                     <button
@@ -337,17 +345,17 @@ export default function App() {
                     className={`subtab mobile-only ${state.pregnancyTab === 'chat' ? 'active' : ''}`}
                     onClick={() => setState(s => ({ ...s, pregnancyTab: 'chat' }))}
                   >
-                    AI Advisor
+                    Ask Companion
                   </button>
                 </>
               ) : (
                 <>
                   {(
                     [
-                      ['plan', "Today's Plan"],
-                      ['solids', 'First Foods'],
-                      ['logs', 'Logs & Diapers'],
-                      ['guides', 'Best Practices']
+                      ['plan', "Today's Rhythm"],
+                      ['solids', 'First Tastes'],
+                      ['logs', 'Daily Diary'],
+                      ['guides', 'Gentle Guides']
                     ] as const
                   ).map(([id, label]) => (
                     <button
@@ -368,14 +376,14 @@ export default function App() {
                     className={`subtab mobile-only ${state.postBirthTab === 'chat' ? 'active' : ''}`}
                     onClick={() => setState(s => ({ ...s, postBirthTab: 'chat' }))}
                   >
-                    AI Advisor
+                    Ask Companion
                   </button>
                 </>
               )}
             </div>
 
             <button id="export-summary-btn" type="button" className="btn" onClick={() => setSummaryOpen(true)}>
-              Visit Summary
+              Doctor Notes
             </button>
           </nav>
 
@@ -383,6 +391,8 @@ export default function App() {
             chatPanel
           ) : state.mode === 'pregnancy' ? (
             <PregnancySide
+              parentName={state.parentName}
+              babyPhoto={state.babyPhoto}
               pregnancy={state.pregnancy}
               subTab={state.pregnancyTab}
               selectedTrimester={state.selectedTrimester}
@@ -446,6 +456,8 @@ export default function App() {
             />
           ) : (
             <PostBirthSide
+              parentName={state.parentName}
+              babyPhoto={state.babyPhoto}
               postbirth={state.postbirth}
               subTab={state.postBirthTab}
               onChangeCue={cue => setState(s => ({ ...s, postbirth: { ...s.postbirth, cueMode: cue } }))}
@@ -646,12 +658,57 @@ export default function App() {
         />
       )}
 
+      {!state.hasOnboarded && (
+        <OnboardingFlow
+          initialMode={state.mode}
+          initialParentName={state.parentName}
+          initialBabyName={state.postbirth.baby.name}
+          initialPhoto={state.babyPhoto}
+          initialWeek={state.pregnancy.currentWeek}
+          initialBaby={state.postbirth.baby}
+          onSkip={() => setState(s => ({ ...s, hasOnboarded: true }))}
+          onComplete={payload =>
+            setState(s => ({
+              ...s,
+              hasOnboarded: true,
+              mode: payload.mode,
+              parentName: payload.parentName,
+              babyPhoto: payload.babyPhoto,
+              selectedTrimester: getTrimesterForWeek(payload.currentWeek),
+              pregnancy: {
+                ...s.pregnancy,
+                babyNickname: payload.babyName,
+                currentWeek: payload.currentWeek,
+                feedingPlan: payload.feedingPlan
+              },
+              postbirth: {
+                ...s.postbirth,
+                baby: payload.baby,
+                logs: buildSampleLogs(payload.baby, s.postbirth.nowMins)
+              },
+              messages: [
+                {
+                  id: `m-onboard-${Date.now()}`,
+                  role: 'assistant',
+                  time: 'Now',
+                  text: `Welcome, **${payload.parentName}**! Everything is lovingly personalized for **${payload.babyName}**. Ask anything anytime — I'm right here beside you.`
+                }
+              ]
+            }))
+          }
+        />
+      )}
+
       {profileOpen && (
         <ProfileModal
           mode={state.mode}
+          parentName={state.parentName}
+          babyPhoto={state.babyPhoto}
           pregnancy={state.pregnancy}
           postbirth={state.postbirth}
           onClose={() => setProfileOpen(false)}
+          onReopenOnboarding={() => setState(s => ({ ...s, hasOnboarded: false }))}
+          onUpdateIdentity={(parentName, babyPhoto) => setState(s => ({ ...s, parentName, babyPhoto }))}
           onSavePregnancy={data =>
             setState(s => ({
               ...s,

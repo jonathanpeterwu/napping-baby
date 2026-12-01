@@ -109,6 +109,9 @@ export interface LiveLLMConfig {
 }
 
 export interface AppState {
+  hasOnboarded: boolean;
+  parentName: string;
+  babyPhoto: string | null;
   theme: 'light' | 'dark';
   mode: AppMode;
   pregnancyTab: PregnancySubTab;
