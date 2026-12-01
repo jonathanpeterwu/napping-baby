@@ -206,10 +206,47 @@ export function runBuiltInAdvisor(userText: string, state: AppState): AdvisorRes
   };
 }
 
+const ENV_PROXY_URL = ((import.meta.env.VITE_AI_PROXY_URL as string | undefined) || '').trim();
+const ENV_GEMINI_KEY = ((import.meta.env.VITE_GEMINI_API_KEY as string | undefined) || '').trim();
+
+export function hasHostedAIConfigured(proxyUrl?: string): boolean {
+  return Boolean((proxyUrl && proxyUrl.trim()) || ENV_PROXY_URL || ENV_GEMINI_KEY);
+}
+
+export function getDefaultLLMConfig() {
+  if (ENV_PROXY_URL || ENV_GEMINI_KEY) {
+    return {
+      provider: 'hosted' as const,
+      apiKey: '',
+      model: 'gemini-2.5-flash',
+      proxyUrl: ENV_PROXY_URL
+    };
+  }
+  return {
+    provider: 'builtin' as const,
+    apiKey: '',
+    model: 'gemini-2.5-flash',
+    proxyUrl: ''
+  };
+}
+
 export async function askAdvisor(userText: string, state: AppState): Promise<AdvisorResult> {
   // Always run built-in parser first so natural-language logging works instantaneously
   const builtIn = runBuiltInAdvisor(userText, state);
-  if (builtIn.mutation || state.llmConfig.provider === 'builtin' || !state.llmConfig.apiKey.trim()) {
+  if (builtIn.mutation) {
+    return builtIn;
+  }
+
+  const { provider, apiKey, model, proxyUrl } = state.llmConfig;
+  const effectiveProxy = (proxyUrl || ENV_PROXY_URL).trim();
+
+  if (provider === 'builtin') {
+    return builtIn;
+  }
+  if (provider === 'hosted' && !effectiveProxy && !ENV_GEMINI_KEY) {
+    return builtIn;
+  }
+  if ((provider === 'gemini' || provider === 'anthropic' || provider === 'openai') && !apiKey.trim()) {
     return builtIn;
   }
 
@@ -221,12 +258,42 @@ export async function askAdvisor(userText: string, state: AppState): Promise<Adv
           return `Post-Birth Mode: Baby ${state.postbirth.baby.name}, Age ${formatAgeText(state.postbirth.baby)}, Feeding ${state.postbirth.baby.feedingType}, Reference time ${formatClock(state.postbirth.nowMins)}, Next suggested sleep ${plan.nextSleep.label} at ${formatClock(plan.nextSleep.startMins)}, Next feed ${plan.nextFeed ? formatClock(plan.nextFeed.startMins) : 'on demand'}, Wet diapers ${state.postbirth.wetDiapers}.`;
         })();
 
-  const systemPrompt = `You are NurtureRhythm, an empathetic, evidence-based maternal and pediatric planning advisor grounded in ACOG, AAP, WHO, and AASM guidelines. Keep answers concise, warm, structured with bullets, and include a reminder to consult an OB/pediatrician for medical concerns. Active context: ${contextSummary}`;
+  const systemPrompt = `You are NurtureRhythm, a warm, mother-friendly, evidence-based maternal and pediatric advisor grounded in AAP 2022 Safe Sleep, AASM 2016 / NSF 2015 sleep totals, LEAP/NIAID allergen guidance, WHO, and ACOG/CDC prenatal guidelines. Keep answers concise, comforting, structured with short bullets, distinguish clinical consensus from cue-led wake-window estimates, and remind parents to consult their OB/pediatrician for medical concerns. Active context: ${contextSummary}`;
 
   try {
-    if (state.llmConfig.provider === 'gemini') {
-      const model = state.llmConfig.model.trim() || 'gemini-2.5-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(state.llmConfig.apiKey.trim())}`;
+    // 1. Hosted AI (Cloudflare Worker / Edge Proxy OR domain-restricted build-time Gemini key)
+    if (provider === 'hosted') {
+      if (effectiveProxy) {
+        const res = await fetch(effectiveProxy, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ systemPrompt, userText })
+        });
+        if (!res.ok) throw new Error(`Hosted Proxy HTTP ${res.status}`);
+        const data = (await res.json()) as { text?: string };
+        if (data?.text) return { text: data.text, actions: builtIn.actions };
+      } else if (ENV_GEMINI_KEY) {
+        const gemModel = model.trim() || 'gemini-2.5-flash';
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModel)}:generateContent?key=${encodeURIComponent(ENV_GEMINI_KEY)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userText }] }]
+          })
+        });
+        if (!res.ok) throw new Error(`Hosted Gemini HTTP ${res.status}`);
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return { text, actions: builtIn.actions };
+      }
+    }
+
+    // 2. Google Gemini API
+    if (provider === 'gemini') {
+      const gemModel = model.trim() || 'gemini-2.5-flash';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -239,16 +306,43 @@ export async function askAdvisor(userText: string, state: AppState): Promise<Adv
       const data = await res.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (text) return { text, actions: builtIn.actions };
-    } else if (state.llmConfig.provider === 'openai') {
-      const model = state.llmConfig.model.trim() || 'gpt-4o-mini';
+    }
+
+    // 3. Anthropic Claude Messages API
+    if (provider === 'anthropic') {
+      const claudeModel = model.trim() || 'claude-sonnet-4-20250514';
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey.trim(),
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: claudeModel,
+          max_tokens: 700,
+          system: systemPrompt,
+          messages: [{ role: 'user', content: userText }]
+        })
+      });
+      if (!res.ok) throw new Error(`Anthropic HTTP ${res.status}`);
+      const data = await res.json();
+      const text = data?.content?.find((b: { type?: string; text?: string }) => b.type === 'text')?.text;
+      if (text) return { text, actions: builtIn.actions };
+    }
+
+    // 4. OpenAI Chat Completions API
+    if (provider === 'openai') {
+      const oaModel = model.trim() || 'gpt-4o-mini';
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${state.llmConfig.apiKey.trim()}`
+          Authorization: `Bearer ${apiKey.trim()}`
         },
         body: JSON.stringify({
-          model,
+          model: oaModel,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userText }
@@ -263,7 +357,7 @@ export async function askAdvisor(userText: string, state: AppState): Promise<Adv
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Network error';
     return {
-      text: `${builtIn.text}\n\n_(Live LLM fallback: ${msg} — answered with built-in ACOG/AAP guidelines engine.)_`,
+      text: `${builtIn.text}\n\n*(Live AI note: ${msg} — answered instantly with built-in AAP/ACOG clinical engine.)*`,
       actions: builtIn.actions
     };
   }

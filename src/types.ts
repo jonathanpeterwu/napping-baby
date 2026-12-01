@@ -102,10 +102,13 @@ export interface ChatMessage {
   actions?: ChatAction[];
 }
 
+export type LLMProvider = 'builtin' | 'hosted' | 'gemini' | 'anthropic' | 'openai';
+
 export interface LiveLLMConfig {
-  provider: 'builtin' | 'gemini' | 'openai';
+  provider: LLMProvider;
   apiKey: string;
   model: string;
+  proxyUrl?: string;
 }
 
 export interface AppState {

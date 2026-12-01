@@ -8,7 +8,7 @@ import { PostBirthSide } from './components/PostBirthSide';
 import { PregnancySide } from './components/PregnancySide';
 import { PricingModal } from './components/PricingModal';
 import { DEFAULT_HOSPITAL_BAG, DEFAULT_TRIMESTER_TASKS, getTrimesterForWeek } from './data/pregnancyData';
-import { askAdvisor } from './engine/aiAdvisor';
+import { askAdvisor, getDefaultLLMConfig } from './engine/aiAdvisor';
 import { syncNativeStatusBar, triggerHaptic } from './engine/nativeBridge';
 import { buildSampleLogs, buildVisitSummary, formatClock } from './engine/scheduleEngine';
 import type {
@@ -83,25 +83,27 @@ function createInitialState(): AppState {
         actions: [{ label: 'Visit Pregnancy Mode', type: 'switch_mode', value: 'pregnancy' }]
       }
     ],
-    llmConfig: {
-      provider: 'builtin',
-      apiKey: '',
-      model: 'gemini-2.5-flash'
-    }
+    llmConfig: getDefaultLLMConfig()
   };
 }
 
 function loadInitialState(): AppState {
+  const defaultLLM = getDefaultLLMConfig();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AppState;
+      const savedLLM = parsed.llmConfig || defaultLLM;
       return {
         ...parsed,
         theme: parsed.theme === 'dark' ? 'dark' : 'light',
         hasOnboarded: parsed.hasOnboarded ?? true,
         parentName: parsed.parentName || 'Mama',
         babyPhoto: parsed.babyPhoto ?? null,
+        llmConfig:
+          savedLLM.provider === 'builtin' && defaultLLM.provider === 'hosted'
+            ? defaultLLM
+            : savedLLM,
         postbirth: {
           ...parsed.postbirth,
           activeNapStartMs: parsed.postbirth.activeNapStartMs ?? null,
