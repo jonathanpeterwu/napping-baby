@@ -6,26 +6,26 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   ios: {
     contentInset: 'automatic',
-    preferredContentMode: 'mobile',
-    backgroundColor: '#f8f5f0'
+    preferredContentMode: 'recommended',
+    backgroundColor: '#fbf8f3'
   },
   android: {
-    backgroundColor: '#f8f5f0',
+    backgroundColor: '#fbf8f3',
     allowMixedContent: false
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1200,
-      backgroundColor: '#f8f5f0',
+      launchShowDuration: 900,
+      backgroundColor: '#fbf8f3',
       showSpinner: false
     },
     StatusBar: {
       overlaysWebView: false,
-      style: 'DARK'
+      style: 'LIGHT'
     },
     LocalNotifications: {
       smallIcon: 'ic_stat_icon_config_sample',
-      iconColor: '#2a6a58'
+      iconColor: '#d97a66'
     }
   }
 };

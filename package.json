@@ -1,7 +1,7 @@
 {
   "name": "nurture-rhythm",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,10 @@
     "cap:sync": "npx cap sync",
     "cap:ios": "npx cap open ios",
     "cap:android": "npx cap open android",
-    "build:mobile": "npm run build && npx cap sync"
+    "build:mobile": "npm run build && npx cap sync",
+    "proxy:deploy": "npx --yes wrangler@latest deploy --config cloudflare-worker/wrangler.toml",
+    "proxy:secret:gemini": "npx --yes wrangler@latest secret put GEMINI_API_KEY --config cloudflare-worker/wrangler.toml",
+    "proxy:secret:anthropic": "npx --yes wrangler@latest secret put ANTHROPIC_API_KEY --config cloudflare-worker/wrangler.toml"
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",

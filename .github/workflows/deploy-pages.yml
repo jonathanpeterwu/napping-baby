@@ -33,7 +33,8 @@ jobs:
       - name: Build production bundle
         env:
           VITE_AI_PROXY_URL: ${{ secrets.VITE_AI_PROXY_URL }}
-          VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
+          # Automatically omit raw Gemini key from client JS whenever VITE_AI_PROXY_URL is configured
+          VITE_GEMINI_API_KEY: ${{ secrets.VITE_AI_PROXY_URL == '' && secrets.VITE_GEMINI_API_KEY || '' }}
         run: npm run build
 
       - name: Setup GitHub Pages
