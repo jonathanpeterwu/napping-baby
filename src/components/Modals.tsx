@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { minsToTimeInput, timeInputToMins } from '../engine/scheduleEngine';
+import { APP_VERSION } from '../engine/devMode';
 import { isNativeApp } from '../engine/nativeBridge';
 import { buildReportHtml, printReport, shareReport } from '../utils/visitReport';
 import type {
@@ -34,6 +35,8 @@ interface ProfileModalProps {
     feedingPlan: FeedingPlan;
   }) => void;
   onSavePostBirth: (baby: BabyProfile, nowMins: number, liveClock: boolean) => void;
+  devMode?: boolean;
+  onToggleDevMode?: () => void;
 }
 
 export function ProfileModal({
@@ -50,9 +53,12 @@ export function ProfileModal({
   onReopenOnboarding,
   onUpdateIdentity,
   onSavePregnancy,
-  onSavePostBirth
+  onSavePostBirth,
+  devMode = false,
+  onToggleDevMode
 }: ProfileModalProps) {
   const [parentName, setParentName] = useState(initParentName || 'Mama');
+  const [versionTaps, setVersionTaps] = useState(0);
   const [photo, setPhoto] = useState<string | null>(initPhoto);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -423,6 +429,26 @@ export function ProfileModal({
             </div>
           </div>
         </form>
+
+        <div style={{ textAlign: 'center' }}>
+          <button
+            type="button"
+            className="btn-link"
+            style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}
+            onClick={() => {
+              if (devMode) {
+                onToggleDevMode?.();
+                return;
+              }
+              const n = versionTaps + 1;
+              setVersionTaps(n >= 7 ? 0 : n);
+              if (n >= 7) onToggleDevMode?.();
+            }}
+          >
+            NurtureRhythm v{APP_VERSION}
+            {devMode ? ' · Test Mode on (tap to turn off)' : versionTaps >= 3 ? ` · ${7 - versionTaps} more taps for Test Mode` : ''}
+          </button>
+        </div>
       </div>
     </div>
   );

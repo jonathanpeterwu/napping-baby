@@ -4,6 +4,7 @@ import { FamilySyncModal } from './components/FamilySyncModal';
 import { Header } from './components/Header';
 import { HealthPanel } from './components/HealthPanel';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { DevToolsModal, type DevAction } from './components/DevToolsModal';
 import { ActionModal, ProfileModal, SummaryModal } from './components/Modals';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { PostBirthSide } from './components/PostBirthSide';
@@ -22,11 +23,21 @@ import {
   publishFamilySnapshot,
   subscribeFamilyStream
 } from './engine/familySync';
-import { syncNativeStatusBar, triggerHaptic } from './engine/nativeBridge';
+import { readDevMode, writeDevMode } from './engine/devMode';
+import {
+  isNativeApp,
+  scheduleNapReminder,
+  sendTestNotification,
+  syncNativeStatusBar,
+  triggerHaptic
+} from './engine/nativeBridge';
+import { buildReportHtml, printReport } from './utils/visitReport';
 import { buildSampleLogs, buildVisitSummary, computePostBirthPlan, formatClock } from './engine/scheduleEngine';
 import {
   endNapLiveActivity,
+  isWidgetPlatform,
   publishWidgetSnapshot,
+  resetWidgetDedupe,
   startNapLiveActivity,
   updateNapLiveActivity,
   type WidgetSnapshot
@@ -224,6 +235,35 @@ function syncLiveCalendar(s: AppState): AppState {
   return next;
 }
 
+type WidgetSnapshotDraft =
+  | { mode: 'pregnancy'; babyName: string; pregnancyLabel: string; pregnancyCountdown: string; pregnancyProgressPct: number }
+  | {
+      mode: 'postbirth';
+      babyName: string;
+      nextNapMins: number;
+      nextNapLabel: string;
+      lastFeedMins: number | null;
+      napActiveSinceMs: number | null;
+    };
+
+/** Converts the render-safe widget draft (minutes since midnight) into the native payload (epoch ms). */
+function widgetPayloadFromKey(key: string): WidgetSnapshot {
+  const snap = JSON.parse(key) as WidgetSnapshotDraft;
+  if (snap.mode === 'pregnancy') return { ...snap, updatedAtMs: Date.now() };
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const toMs = (mins: number) => midnight.getTime() + mins * 60_000;
+  return {
+    mode: 'postbirth',
+    babyName: snap.babyName,
+    nextNapAtMs: toMs(snap.nextNapMins),
+    nextNapLabel: snap.nextNapLabel,
+    lastFeedAtMs: snap.lastFeedMins === null ? null : toMs(snap.lastFeedMins),
+    napActiveSinceMs: snap.napActiveSinceMs,
+    updatedAtMs: Date.now()
+  };
+}
+
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
@@ -249,6 +289,8 @@ export default function App() {
   const [isSending, setIsSending] = useState(false);
   const [deferredInstall, setDeferredInstall] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState<boolean>(checkIsStandalone);
+  const [devMode, setDevMode] = useState<boolean>(readDevMode);
+  const [devOpen, setDevOpen] = useState(false);
 
   const isApplyingRemoteRef = useRef(false);
   const lastPublishedFingerprintRef = useRef<string>('');
@@ -324,7 +366,7 @@ export default function App() {
   }, []);
 
   // #6: iOS Home/Lock Screen widgets — publish a compact snapshot (deduped inside the bridge)
-  const widgetSnapshot = (() => {
+  const widgetSnapshot = ((): WidgetSnapshotDraft => {
     if (state.mode === 'pregnancy') {
       const g = computeLiveGestation(state.pregnancy.dueDate, state.pregnancy.currentWeek);
       return {
@@ -353,23 +395,7 @@ export default function App() {
   const widgetKey = JSON.stringify(widgetSnapshot);
 
   useEffect(() => {
-    const snap = JSON.parse(widgetKey) as typeof widgetSnapshot;
-    const midnight = new Date();
-    midnight.setHours(0, 0, 0, 0);
-    const toMs = (mins: number) => midnight.getTime() + mins * 60_000;
-    const payload: WidgetSnapshot =
-      snap.mode === 'pregnancy'
-        ? { ...snap, updatedAtMs: Date.now() }
-        : {
-            mode: 'postbirth',
-            babyName: snap.babyName,
-            nextNapAtMs: toMs(snap.nextNapMins),
-            nextNapLabel: snap.nextNapLabel,
-            lastFeedAtMs: snap.lastFeedMins === null ? null : toMs(snap.lastFeedMins),
-            napActiveSinceMs: snap.napActiveSinceMs,
-            updatedAtMs: Date.now()
-          };
-    void publishWidgetSnapshot(payload);
+    void publishWidgetSnapshot(widgetPayloadFromKey(widgetKey));
   }, [widgetKey]);
 
   // #6: Nap-timer Live Activity (Lock Screen + Dynamic Island)
@@ -785,6 +811,139 @@ export default function App() {
       };
     });
   };
+
+  // Test Mode trigger buttons
+  const devBabyName = state.mode === 'pregnancy' ? state.pregnancy.babyNickname : state.postbirth.baby.name;
+  const iosOnly = (done: string) =>
+    isWidgetPlatform() ? done : 'iOS app only — nothing happens on web/Android (call was a safe no-op).';
+  const devActions: DevAction[] = [
+    {
+      id: 'notif-test',
+      group: 'Notifications',
+      label: 'Send test notification',
+      hint: 'Fires a sample nap alert right away',
+      run: () => sendTestNotification(devBabyName)
+    },
+    {
+      id: 'notif-real',
+      group: 'Notifications',
+      label: 'Run real nap-reminder flow',
+      hint: 'Same code path as the Today tab, with the window open now',
+      run: async () => (await scheduleNapReminder(devBabyName, 'Next nap', 0)).message
+    },
+    {
+      id: 'widget-push',
+      group: 'Widgets & Live Activity',
+      label: 'Push widget update now',
+      hint: 'Skips the duplicate check and reloads Home/Lock Screen widgets',
+      run: async () => {
+        resetWidgetDedupe();
+        await publishWidgetSnapshot(widgetPayloadFromKey(widgetKey));
+        return iosOnly('Published — check your Home Screen widget.');
+      }
+    },
+    {
+      id: 'la-start',
+      group: 'Widgets & Live Activity',
+      label: 'Start test Live Activity',
+      hint: 'Nap that started 5 min ago, 40 min target',
+      run: async () => {
+        const now = Date.now();
+        await startNapLiveActivity({ babyName: devBabyName, startedAtMs: now - 5 * 60_000, targetEndMs: now + 40 * 60_000 });
+        return iosOnly('Started — lock the phone or look at the Dynamic Island (iOS 16.2+).');
+      }
+    },
+    {
+      id: 'la-pause',
+      group: 'Widgets & Live Activity',
+      label: 'Pause Live Activity',
+      hint: 'Shows the paused state',
+      run: async () => {
+        await updateNapLiveActivity({ paused: true, startedAtMs: Date.now() - 5 * 60_000, targetEndMs: null });
+        return iosOnly('Paused.');
+      }
+    },
+    {
+      id: 'la-end',
+      group: 'Widgets & Live Activity',
+      label: 'End Live Activity',
+      hint: 'Removes it from the Lock Screen',
+      run: async () => {
+        await endNapLiveActivity();
+        return iosOnly('Ended.');
+      }
+    },
+    {
+      id: 'report-open',
+      group: 'Visit report',
+      label: 'Open visit report',
+      hint: 'The same Doctor Notes sheet parents see',
+      run: () => {
+        setDevOpen(false);
+        setSummaryOpen(true);
+        return 'Opened.';
+      }
+    },
+    {
+      id: 'report-print',
+      group: 'Visit report',
+      label: 'Print / PDF now',
+      hint: 'Web only — opens the print dialog directly',
+      run: () => {
+        if (isNativeApp()) return 'Printing is web-only; use Share in the report on iPhone.';
+        const content = buildVisitSummary(state.mode, state.pregnancy, state.postbirth, state.units || 'imperial');
+        const title = state.mode === 'pregnancy' ? 'OB / Midwife Visit Summary' : 'Pediatrician / Caregiver Summary';
+        return printReport(buildReportHtml(title, devBabyName, content)) ? 'Print dialog opened.' : 'Printing not available here.';
+      }
+    },
+    {
+      id: 'sync-sim',
+      group: 'Family sync',
+      label: 'Simulate partner update',
+      hint: 'Applies a fake incoming change: a 4 oz bottle logged from "Partner"',
+      run: () => {
+        const base = extractSnapshot(state, Date.now());
+        const nowM = getCurrentLocalMins();
+        const snap = {
+          ...base,
+          senderId: 'dev-partner-device',
+          senderName: 'Partner (test)',
+          postbirth: {
+            ...base.postbirth,
+            isSampleData: false,
+            logs: [
+              ...base.postbirth.logs,
+              { id: `devsync-${Date.now()}`, type: 'feed' as const, startMins: nowM, endMins: nowM, detail: '4 oz bottle · from Partner (simulated sync)' }
+            ]
+          }
+        };
+        isApplyingRemoteRef.current = true;
+        setState(prev => {
+          const merged = mergeSnapshotIntoState(prev, snap);
+          lastPublishedFingerprintRef.current = getSyncStateFingerprint(merged);
+          return {
+            ...merged,
+            familySync: prev.familySync ? { ...prev.familySync, lastSyncedAt: Date.now(), lastSyncedBy: 'Partner (test)' } : prev.familySync
+          };
+        });
+        window.setTimeout(() => {
+          isApplyingRemoteRef.current = false;
+        }, 120);
+        return 'Applied locally (not sent to your real family room). See Today / Diary.';
+      }
+    },
+    {
+      id: 'sync-clear',
+      group: 'Family sync',
+      label: 'Remove simulated entries',
+      hint: 'Deletes every entry created by "Simulate partner update"',
+      run: () => {
+        const count = state.postbirth.logs.filter(l => l.id.startsWith('devsync-')).length;
+        setState(s => ({ ...s, postbirth: { ...s.postbirth, logs: s.postbirth.logs.filter(l => !l.id.startsWith('devsync-')) } }));
+        return `Removed ${count} entr${count === 1 ? 'y' : 'ies'}.`;
+      }
+    }
+  ];
 
   const activeSubTab = state.mode === 'pregnancy' ? state.pregnancyTab : state.postBirthTab;
   const syncCfg = state.familySync || getDefaultSyncConfig();
@@ -1365,6 +1524,16 @@ export default function App() {
           onClose={() => setProfileOpen(false)}
           onOpenSync={() => setSyncOpen(true)}
           onReopenOnboarding={() => setState(s => ({ ...s, hasOnboarded: false }))}
+          devMode={devMode}
+          onToggleDevMode={() => {
+            const next = !devMode;
+            writeDevMode(next);
+            setDevMode(next);
+            if (next) {
+              setProfileOpen(false);
+              setDevOpen(true);
+            }
+          }}
           onUpdateIdentity={(parentName, babyPhoto) => setState(s => ({ ...s, parentName, babyPhoto }))}
           onSavePregnancy={data =>
             setState(s => {
@@ -1439,6 +1608,37 @@ export default function App() {
           content={buildVisitSummary(state.mode, state.pregnancy, state.postbirth, state.units || 'imperial')}
           babyName={state.mode === 'pregnancy' ? state.pregnancy.babyNickname : state.postbirth.baby.name}
           onClose={() => setSummaryOpen(false)}
+        />
+      )}
+
+      {devMode && (
+        <button
+          type="button"
+          className="soft-pill"
+          onClick={() => setDevOpen(true)}
+          aria-label="Open Test Mode"
+          style={{
+            position: 'fixed',
+            left: 12,
+            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 92px)',
+            zIndex: 60,
+            background: 'var(--surface)',
+            boxShadow: 'var(--shadow-float)'
+          }}
+        >
+          🧪 Test
+        </button>
+      )}
+
+      {devMode && devOpen && (
+        <DevToolsModal
+          actions={devActions}
+          onClose={() => setDevOpen(false)}
+          onExit={() => {
+            writeDevMode(false);
+            setDevMode(false);
+            setDevOpen(false);
+          }}
         />
       )}
 

@@ -40,9 +40,22 @@ function isIOSNative(): boolean {
 }
 
 let lastPublishedKey: string | null = null;
+let lastPayload: WidgetSnapshot | null = null;
+
+/** Test Mode helpers */
+export function isWidgetPlatform(): boolean {
+  return isIOSNative();
+}
+export function getLastWidgetPayload(): WidgetSnapshot | null {
+  return lastPayload;
+}
+export function resetWidgetDedupe(): void {
+  lastPublishedKey = null;
+}
 
 /** Writes the snapshot to the shared App Group and reloads widget timelines. Deduped. */
 export async function publishWidgetSnapshot(s: WidgetSnapshot): Promise<void> {
+  lastPayload = s;
   if (!isIOSNative()) return;
   try {
     const { updatedAtMs: _ignored, ...rest } = s;

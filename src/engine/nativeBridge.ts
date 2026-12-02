@@ -144,3 +144,32 @@ export async function scheduleNapReminder(
     };
   }
 }
+
+/** Test Mode: fire a sample SweetSpot notification right away (native: ~5 seconds). */
+export async function sendTestNotification(babyName: string): Promise<string> {
+  const title = `SweetSpot Wind-Down · ${babyName}`;
+  const body = 'Test alert — this is what a nap reminder looks like.';
+  if (!Capacitor.isNativePlatform()) {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      return 'This browser has no notifications. On iPhone/iPad, add the app to the Home Screen first.';
+    }
+    try {
+      const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (perm !== 'granted') return 'Notifications are blocked — allow them in browser settings.';
+      await showWebOrSWNotification(title, body);
+      return 'Sent a test notification.';
+    } catch {
+      return 'Could not show a notification in this browser.';
+    }
+  }
+  try {
+    const perm = await LocalNotifications.requestPermissions();
+    if (perm.display !== 'granted') return 'Notification permission not granted.';
+    await LocalNotifications.schedule({
+      notifications: [{ id: 1999, title, body, schedule: { at: new Date(Date.now() + 5000) } }]
+    });
+    return 'Test notification arrives in ~5 seconds — lock the phone to see it on the Lock Screen.';
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Unable to schedule notification.';
+  }
+}
