@@ -88,7 +88,7 @@ export function PricingModal({ onClose, onDeleteAllData }: PricingModalProps) {
             </button>
           </div>
 
-          {/* NurtureRhythm Plus */}
+          {/* Little Lull Plus */}
           <div
             className="card card-pad stack-md"
             style={{
@@ -145,7 +145,7 @@ export function PricingModal({ onClose, onDeleteAllData }: PricingModalProps) {
               </div>
               <p className="muted">No recurring bills — $30 less than Nara Baby Lifetime ($99.99).</p>
               <ul className="muted" style={{ paddingLeft: 16, margin: 0, display: 'grid', gap: 5 }}>
-                <li>Everything in NurtureRhythm Plus forever</li>
+                <li>Everything in Little Lull Plus forever</li>
                 <li>Unlimited children &amp; twins support</li>
                 <li>Unlimited caregivers (partner, nanny, family)</li>
                 <li>Giftable on baby registries</li>
@@ -192,12 +192,12 @@ export function PricingModal({ onClose, onDeleteAllData }: PricingModalProps) {
               {legalDoc === 'privacy' ? (
                 <p className="muted">
                   Your pregnancy checklists, kick counts, nap logs, feedings, and food history are stored locally on
-                  your device by default. NurtureRhythm performs zero cross-app advertising tracking and never sells
+                  your device by default. Little Lull performs zero cross-app advertising tracking and never sells
                   family or maternal health data. You may erase all stored data at any time using the button below.
                 </p>
               ) : (
                 <p className="muted">
-                  NurtureRhythm provides educational scheduling and developmental reference tools based on published
+                  Little Lull provides educational scheduling and developmental reference tools based on published
                   pediatric and obstetric guidelines. Always consult your OB-GYN, midwife, or pediatrician regarding
                   medical symptoms, fetal movement changes, feeding growth concerns, or safe sleep questions.
                 </p>

@@ -86,7 +86,7 @@ export function FamilySyncModal({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `Join ${babyName} on NurtureRhythm`,
+          title: `Join ${babyName} on Little Lull`,
           text: `Tap to sync ${babyName}'s live naps, feeds, and diapers (Code: ${syncConfig.roomCode}):`,
           url: inviteUrl
         });

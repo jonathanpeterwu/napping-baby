@@ -171,7 +171,7 @@ export function ProfileModal({
         {/* Fullscreen Home Screen PWA + Family Sync Row */}
         <div className="row-between" style={{ padding: '12px 14px', borderRadius: 18, background: 'var(--tile-sleep-bg)', color: 'var(--tile-sleep-ink)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-            <img src={`${baseUrl}apple-touch-icon.png`} alt="NurtureRhythm icon" style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0 }} />
+            <img src={`${baseUrl}apple-touch-icon.png`} alt="Little Lull icon" style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0 }} />
             <div style={{ minWidth: 0 }}>
               <strong style={{ fontSize: 13 }}>
                 {isStandalone ? '✓ Running Fullscreen App' : 'Fullscreen App & Family Sync'}
@@ -445,7 +445,7 @@ export function ProfileModal({
               if (n >= 7) onToggleDevMode?.();
             }}
           >
-            NurtureRhythm v{APP_VERSION}
+            Little Lull v{APP_VERSION}
             {devMode ? ' · Test Mode on (tap to turn off)' : versionTaps >= 3 ? ` · ${7 - versionTaps} more taps for Test Mode` : ''}
           </button>
         </div>

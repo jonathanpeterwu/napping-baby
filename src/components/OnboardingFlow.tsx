@@ -154,12 +154,12 @@ export function OnboardingFlow({
             <div style={{ textAlign: 'center' }} className="stack-sm">
               <img
                 src={`${baseUrl}illustrations/pregnancy-bloom.jpg`}
-                alt="NurtureRhythm peach blossom"
+                alt="Little Lull peach blossom"
                 className="nursery-art-lg"
                 style={{ margin: '0 auto' }}
               />
               <h2 id="onboard-heading" style={{ fontSize: '1.55rem', lineHeight: 1.2 }}>
-                Welcome to NurtureRhythm
+                Welcome to Little Lull
               </h2>
               <p className="muted">
                 A calm, evidence-based companion from your first trimester through toddler naps. Where are you today?

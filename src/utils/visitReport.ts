@@ -76,7 +76,7 @@ export function buildReportHtml(title: string, babyName: string, content: string
 </style></head>
 <body>
   <header>
-    <div><div class="brand">NurtureRhythm</div><h1>${esc(title)}</h1></div>
+    <div><div class="brand">Little Lull</div><h1>${esc(title)}</h1></div>
     <div class="meta"><strong>${esc(babyName)}</strong><br />Prepared ${esc(printed)}</div>
   </header>
   ${body.join('\n  ')}

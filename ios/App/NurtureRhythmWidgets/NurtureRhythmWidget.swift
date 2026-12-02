@@ -128,7 +128,7 @@ struct EmptyStateView: View {
     let compact: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("NurtureRhythm").font(.caption.bold()).foregroundColor(compact ? .primary : NRPalette.terracotta)
+            Text("Little Lull").font(.caption.bold()).foregroundColor(compact ? .primary : NRPalette.terracotta)
             Text("Open the app to sync").font(.caption2).foregroundColor(compact ? .secondary : NRPalette.soft)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -325,7 +325,7 @@ struct InlineView: View {
         } else if snap.nextNapAt != nil {
             Text("Nap window open")
         } else {
-            Text("NurtureRhythm")
+            Text("Little Lull")
         }
     }
 }

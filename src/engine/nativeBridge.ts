@@ -69,7 +69,7 @@ export async function scheduleNapReminder(
     if (typeof window === 'undefined' || !('Notification' in window)) {
       return {
         scheduled: false,
-        message: 'Add NurtureRhythm to your Home Screen first to enable iPad/iPhone notifications.'
+        message: 'Add Little Lull to your Home Screen first to enable iPad/iPhone notifications.'
       };
     }
 
