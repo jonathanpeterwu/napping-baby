@@ -448,6 +448,25 @@ export function ProfileModal({
             Little Lull v{APP_VERSION}
             {devMode ? ' · Test Mode on (tap to turn off)' : versionTaps >= 3 ? ` · ${7 - versionTaps} more taps for Test Mode` : ''}
           </button>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 14, marginTop: 6, fontSize: 12 }}>
+            <a
+              href="https://jonathanpeterwu.github.io/napping-baby/privacy.html"
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              Privacy Policy
+            </a>
+            <span style={{ color: 'var(--border-strong)' }}>·</span>
+            <a
+              href="https://jonathanpeterwu.github.io/napping-baby/support.html"
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              Support
+            </a>
+          </div>
         </div>
       </div>
     </div>
