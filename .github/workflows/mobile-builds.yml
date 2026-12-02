@@ -41,12 +41,12 @@ jobs:
       - name: Upload Android APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NurtureRhythm-Android-APK
+          name: LittleLull-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
   ios-xcode:
     name: Verify iOS / iPad Xcode Build
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -81,5 +81,5 @@ jobs:
       - name: Upload Compiled iOS Simulator App
         uses: actions/upload-artifact@v4
         with:
-          name: NurtureRhythm-iOS-Simulator-App
+          name: LittleLull-iOS-Simulator-App
           path: ios/App/build/Build/Products/Release-iphonesimulator/App.app

@@ -69,6 +69,14 @@ export interface GrowthEntry {
   headCm?: number | null;
 }
 
+export interface MilestoneEntry {
+  id: string;
+  date: string; // YYYY-MM-DD (local)
+  tag: string;
+  note: string;
+  photo?: string | null;
+}
+
 export interface LogEntry {
   id: string;
   type: LogEventType;
@@ -107,6 +115,8 @@ export interface PostBirthState {
   vaccinesGiven?: Record<string, string>;
   /** well-visit id -> YYYY-MM-DD attended */
   visitsDone?: Record<string, string>;
+  /** milestone photo keepsakes */
+  milestones?: MilestoneEntry[];
 }
 
 export interface ChatAction {
@@ -150,6 +160,7 @@ export interface AppState {
   parentName: string;
   babyPhoto: string | null;
   theme: 'light' | 'dark';
+  autoNightMode?: boolean;
   units?: UnitSystem;
   mode: AppMode;
   pregnancyTab: PregnancySubTab;

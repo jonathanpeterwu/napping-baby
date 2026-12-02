@@ -16,8 +16,9 @@ import {
   type GrowthMetric
 } from '../engine/growthEngine';
 import { triggerHaptic } from '../engine/nativeBridge';
-import type { BabySex, GrowthEntry, PostBirthState, UnitSystem } from '../types';
+import type { BabySex, GrowthEntry, MilestoneEntry, PostBirthState, UnitSystem } from '../types';
 import { formatFriendlyDate, toLocalDateInput } from '../utils/gestationCalendar';
+import { MilestonesCard } from './MilestonesCard';
 
 interface HealthPanelProps {
   postbirth: PostBirthState;
@@ -29,6 +30,8 @@ interface HealthPanelProps {
   onDeleteGrowth: (id: string) => void;
   onToggleVaccine: (doseId: string) => void;
   onToggleVisit: (visitId: string) => void;
+  onAddMilestone: (entry: MilestoneEntry) => void;
+  onDeleteMilestone: (id: string) => void;
   onOpenGuides: () => void;
   onOpenReport: () => void;
 }
@@ -269,6 +272,8 @@ export function HealthPanel({
   onDeleteGrowth,
   onToggleVaccine,
   onToggleVisit,
+  onAddMilestone,
+  onDeleteMilestone,
   onOpenGuides,
   onOpenReport
 }: HealthPanelProps) {
@@ -303,6 +308,12 @@ export function HealthPanel({
             </button>
           </div>
         </section>
+        <MilestonesCard
+          baby={baby}
+          milestones={postbirth.milestones || []}
+          onAdd={onAddMilestone}
+          onDelete={onDeleteMilestone}
+        />
       </div>
     );
   }
@@ -532,6 +543,13 @@ export function HealthPanel({
             </div>
           )}
         </section>
+
+        <MilestonesCard
+          baby={baby}
+          milestones={postbirth.milestones || []}
+          onAdd={onAddMilestone}
+          onDelete={onDeleteMilestone}
+        />
 
         <section className="tile-card card-pad stack-sm">
           <h3 className="card-title">Sources</h3>

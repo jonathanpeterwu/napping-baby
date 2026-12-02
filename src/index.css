@@ -1164,3 +1164,89 @@ input[type='date'].input::-webkit-date-and-time-value {
   max-height: 52dvh;
   overflow-y: auto;
 }
+
+/* ==================== SMALL-SCREEN SCALING (iPhone SE / mini / compact Android) ==================== */
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+@media (max-width: 480px) {
+  .app-container {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .airy-header {
+    flex-wrap: wrap;
+    row-gap: 10px;
+    padding: 12px 0 8px;
+  }
+
+  .profile-hero-btn {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .profile-hero-avatar {
+    width: 42px;
+    height: 42px;
+  }
+
+  .profile-greeting-title {
+    font-size: 1.15rem;
+  }
+
+  .header-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .tile-grid-2 {
+    gap: 10px;
+  }
+
+  .tile,
+  .card,
+  .tile-card.card-pad {
+    padding: 16px;
+  }
+
+  .modal-panel,
+  .onboarding-card {
+    padding: 18px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Prevent iOS Safari / WKWebView auto-zoom on input focus */
+  .input,
+  .select,
+  .textarea {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 370px) {
+  .app-container {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .mode-btn {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+
+  .mbn-item {
+    font-size: 10px;
+    padding: 6px 2px;
+  }
+
+  .mbn-fab {
+    width: 44px;
+    height: 44px;
+    margin: -18px 4px 0;
+  }
+}
+

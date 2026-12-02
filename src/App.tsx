@@ -23,7 +23,14 @@ import {
   publishFamilySnapshot,
   subscribeFamilyStream
 } from './engine/familySync';
-import { readDevMode, writeDevMode } from './engine/devMode';
+import {
+  SANDBOX_STORAGE_KEY,
+  clearSandboxStorage,
+  readDevMode,
+  readSandboxMode,
+  writeDevMode,
+  writeSandboxMode
+} from './engine/devMode';
 import {
   isNativeApp,
   scheduleNapReminder,
@@ -151,11 +158,12 @@ function createInitialState(): AppState {
   };
 }
 
-function loadInitialState(): AppState {
+function loadInitialState(storageKey?: string): AppState {
+  const key = storageKey ?? (readSandboxMode() ? SANDBOX_STORAGE_KEY : STORAGE_KEY);
   const defaultLLM = getDefaultLLMConfig();
   const defaultSync = getDefaultSyncConfig();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (raw) {
       const parsed = JSON.parse(raw) as AppState;
       const savedLLM = parsed.llmConfig || defaultLLM;
@@ -278,7 +286,7 @@ function checkIsStandalone(): boolean {
 }
 
 export default function App() {
-  const [state, setState] = useState<AppState>(loadInitialState);
+  const [state, setState] = useState<AppState>(() => loadInitialState());
   const [profileOpen, setProfileOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [syncConnected, setSyncConnected] = useState(false);
@@ -290,6 +298,7 @@ export default function App() {
   const [deferredInstall, setDeferredInstall] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState<boolean>(checkIsStandalone);
   const [devMode, setDevMode] = useState<boolean>(readDevMode);
+  const [sandboxMode, setSandboxMode] = useState<boolean>(readSandboxMode);
   const [devOpen, setDevOpen] = useState(false);
 
   const isApplyingRemoteRef = useRef(false);
@@ -428,14 +437,14 @@ export default function App() {
     }
   }, [napStartMs, napAccSec, napPaused, napBabyName, napTargetMins]);
 
-  // Persist state locally
+  // Persist state locally (isolated in sandbox storage when Sandbox Mode is active)
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(sandboxMode ? SANDBOX_STORAGE_KEY : STORAGE_KEY, JSON.stringify(state));
     } catch {
       // ignore storage quota/sandbox error
     }
-  }, [state]);
+  }, [state, sandboxMode]);
 
   // #3: Auto-join Family Sync room if opened via ?room=XXXX-XXXX invite link
   useEffect(() => {
@@ -812,11 +821,210 @@ export default function App() {
     });
   };
 
+  const handleToggleSandbox = () => {
+    if (!sandboxMode) {
+      try {
+        localStorage.setItem(SANDBOX_STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // ignore storage errors
+      }
+      writeSandboxMode(true);
+      setSandboxMode(true);
+    } else {
+      clearSandboxStorage();
+      writeSandboxMode(false);
+      setSandboxMode(false);
+      setState(loadInitialState(STORAGE_KEY));
+    }
+  };
+
+  const handleSetClock = (mins: number) => {
+    const wrapped = ((mins % 1440) + 1440) % 1440;
+    const isNight = wrapped >= 21 * 60 || wrapped < 6 * 60;
+    setState(s => ({
+      ...s,
+      theme: isNight ? 'dark' : 'light',
+      postbirth: { ...s.postbirth, nowMins: wrapped, liveClock: false }
+    }));
+  };
+
+  const handleShiftClock = (deltaMins: number) => {
+    handleSetClock(state.postbirth.nowMins + deltaMins);
+  };
+
+  const handleResetClock = () => {
+    const live = getCurrentLocalMins();
+    const isNight = live >= 21 * 60 || live < 6 * 60;
+    setState(s => ({
+      ...s,
+      theme: isNight ? 'dark' : 'light',
+      postbirth: { ...s.postbirth, nowMins: live, liveClock: true }
+    }));
+  };
+
   // Test Mode trigger buttons
   const devBabyName = state.mode === 'pregnancy' ? state.pregnancy.babyNickname : state.postbirth.baby.name;
   const iosOnly = (done: string) =>
     isWidgetPlatform() ? done : 'iOS app only — nothing happens on web/Android (call was a safe no-op).';
+  const daysAgoIso = (days: number) => toLocalDateInput(new Date(Date.now() - days * 86_400_000));
   const devActions: DevAction[] = [
+    {
+      id: 'scenario-newborn-3am',
+      group: 'Scenarios',
+      label: 'Newborn 3:00 AM (3 wks)',
+      hint: 'Dark night-feed mode, 3-week-old baby, short wake windows',
+      run: () => {
+        const bDate = daysAgoIso(21);
+        const baby: BabyProfile = {
+          name: 'Leo',
+          birthDate: bDate,
+          sex: 'boy',
+          months: 0,
+          weeks: 3,
+          preemieWeeks: 0,
+          feedingType: 'breast',
+          startedSolids: false,
+          wakeTimeMins: 390
+        };
+        setState(s => ({
+          ...s,
+          hasOnboarded: true,
+          mode: 'postbirth',
+          postBirthTab: 'plan',
+          theme: 'dark',
+          postbirth: {
+            ...s.postbirth,
+            baby,
+            nowMins: 180,
+            liveClock: false,
+            isSampleData: true,
+            cueMode: 'normal',
+            wetDiapers: 2,
+            dirtyDiapers: 1,
+            logs: [
+              { id: 'sc-nb-1', type: 'feed', startMins: 30, endMins: 50, detail: 'Breastfeed · 20m' },
+              { id: 'sc-nb-2', type: 'nap', startMins: 65, endMins: 165, detail: 'Night sleep stretch' }
+            ]
+          }
+        }));
+        return 'Loaded 3-week newborn at 3:00 AM (dark mode).';
+      }
+    },
+    {
+      id: 'scenario-4mo-day',
+      group: 'Scenarios',
+      label: '4-Month 3-Nap Day (1:30 PM)',
+      hint: 'Midday schedule with 2 naps logged and next nap prediction',
+      run: () => {
+        const bDate = daysAgoIso(126);
+        const baby: BabyProfile = {
+          name: 'Maya',
+          birthDate: bDate,
+          sex: 'girl',
+          months: 4,
+          weeks: 1,
+          preemieWeeks: 0,
+          feedingType: 'combo',
+          startedSolids: false,
+          wakeTimeMins: 420
+        };
+        setState(s => ({
+          ...s,
+          hasOnboarded: true,
+          mode: 'postbirth',
+          postBirthTab: 'plan',
+          theme: 'light',
+          postbirth: {
+            ...s.postbirth,
+            baby,
+            nowMins: 810,
+            liveClock: false,
+            isSampleData: true,
+            cueMode: 'normal',
+            wetDiapers: 4,
+            dirtyDiapers: 1,
+            logs: buildSampleLogs(baby, 810)
+          }
+        }));
+        return 'Loaded 4-month 3-nap day at 1:30 PM.';
+      }
+    },
+    {
+      id: 'scenario-9mo-solids',
+      group: 'Scenarios',
+      label: '9-Month Solids & Keepsakes',
+      hint: 'Solids log, WHO growth points, and sample milestone memories',
+      run: () => {
+        const bDate = daysAgoIso(275);
+        const baby: BabyProfile = {
+          name: 'Maya',
+          birthDate: bDate,
+          sex: 'girl',
+          months: 9,
+          weeks: 0,
+          preemieWeeks: 0,
+          feedingType: 'combo',
+          startedSolids: true,
+          wakeTimeMins: 420
+        };
+        setState(s => ({
+          ...s,
+          hasOnboarded: true,
+          mode: 'postbirth',
+          postBirthTab: 'health',
+          theme: 'light',
+          postbirth: {
+            ...s.postbirth,
+            baby,
+            nowMins: 660,
+            liveClock: false,
+            isSampleData: true,
+            cueMode: 'normal',
+            wetDiapers: 3,
+            dirtyDiapers: 1,
+            logs: buildSampleLogs(baby, 660),
+            triedFoods: {
+              avocado: { tried: true, reaction: 'none' },
+              oats: { tried: true, reaction: 'none' },
+              egg: { tried: true, reaction: 'none' },
+              peanut: { tried: true, reaction: 'none' }
+            },
+            growth: [
+              { id: 'sc-g1', date: daysAgoIso(210), weightKg: 5.2, lengthCm: 58, headCm: 39 },
+              { id: 'sc-g2', date: daysAgoIso(90), weightKg: 7.4, lengthCm: 66, headCm: 43 },
+              { id: 'sc-g3', date: daysAgoIso(5), weightKg: 8.5, lengthCm: 71, headCm: 44.8 }
+            ],
+            milestones: [
+              { id: 'sc-m1', date: daysAgoIso(120), tag: 'First laugh', note: 'Belly laugh during peek-a-boo!' },
+              { id: 'sc-m2', date: daysAgoIso(14), tag: 'First puree', note: 'Loved mashed avocado with oats.' }
+            ]
+          }
+        }));
+        return 'Loaded 9-month baby with growth chart & keepsakes.';
+      }
+    },
+    {
+      id: 'scenario-preg-34w',
+      group: 'Scenarios',
+      label: '34-Week Pregnancy',
+      hint: '3rd trimester checklist, hospital bag, and kick counter',
+      run: () => {
+        setState(s => ({
+          ...s,
+          hasOnboarded: true,
+          mode: 'pregnancy',
+          pregnancyTab: 'roadmap',
+          selectedTrimester: 3,
+          theme: 'light',
+          pregnancy: {
+            ...s.pregnancy,
+            currentWeek: 34,
+            dueDate: computeDueDateFromWeek(34)
+          }
+        }));
+        return 'Switched to 34-week pregnancy (3rd trimester).';
+      }
+    },
     {
       id: 'notif-test',
       group: 'Notifications',
@@ -1182,6 +1390,21 @@ export default function App() {
                   else next[visitId] = toLocalDateInput(new Date());
                   return { ...s, postbirth: { ...s.postbirth, visitsDone: next } };
                 })
+              }
+              onAddMilestone={entry =>
+                setState(s => ({
+                  ...s,
+                  postbirth: { ...s.postbirth, milestones: [...(s.postbirth.milestones || []), entry] }
+                }))
+              }
+              onDeleteMilestone={id =>
+                setState(s => ({
+                  ...s,
+                  postbirth: {
+                    ...s.postbirth,
+                    milestones: (s.postbirth.milestones || []).filter(m => m.id !== id)
+                  }
+                }))
               }
               onOpenGuides={() => setState(s => ({ ...s, postBirthTab: 'guides' }))}
               onOpenReport={() => setSummaryOpen(true)}
@@ -1622,19 +1845,32 @@ export default function App() {
             left: 12,
             bottom: 'calc(env(safe-area-inset-bottom, 0px) + 92px)',
             zIndex: 60,
-            background: 'var(--surface)',
+            background: sandboxMode ? 'var(--warning-soft)' : 'var(--surface)',
             boxShadow: 'var(--shadow-float)'
           }}
         >
-          🧪 Test
+          {sandboxMode ? '🧪 Sandbox' : '🧪 Test'}
         </button>
       )}
 
       {devMode && devOpen && (
         <DevToolsModal
           actions={devActions}
+          sandboxMode={sandboxMode}
+          nowMins={state.postbirth.nowMins}
+          liveClock={state.postbirth.liveClock !== false}
+          onToggleSandbox={handleToggleSandbox}
+          onSetClock={handleSetClock}
+          onShiftClock={handleShiftClock}
+          onResetClock={handleResetClock}
           onClose={() => setDevOpen(false)}
           onExit={() => {
+            if (sandboxMode) {
+              clearSandboxStorage();
+              writeSandboxMode(false);
+              setSandboxMode(false);
+              setState(loadInitialState(STORAGE_KEY));
+            }
             writeDevMode(false);
             setDevMode(false);
             setDevOpen(false);

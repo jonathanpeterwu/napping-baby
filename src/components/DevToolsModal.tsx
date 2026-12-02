@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { APP_VERSION } from '../engine/devMode';
 import { isNativeApp } from '../engine/nativeBridge';
+import { formatClock } from '../engine/scheduleEngine';
 import { getLastWidgetPayload, isWidgetPlatform } from '../engine/widgetBridge';
 
 export interface DevAction {
@@ -13,11 +14,36 @@ export interface DevAction {
 
 interface DevToolsModalProps {
   actions: DevAction[];
+  sandboxMode: boolean;
+  nowMins: number;
+  liveClock: boolean;
+  onToggleSandbox: () => void;
+  onSetClock: (mins: number) => void;
+  onShiftClock: (deltaMins: number) => void;
+  onResetClock: () => void;
   onExit: () => void;
   onClose: () => void;
 }
 
-export function DevToolsModal({ actions, onExit, onClose }: DevToolsModalProps) {
+const CLOCK_JUMPS = [
+  { label: '3:00 AM', mins: 180 },
+  { label: '7:30 AM', mins: 450 },
+  { label: '1:30 PM', mins: 810 },
+  { label: '7:00 PM', mins: 1140 }
+];
+
+export function DevToolsModal({
+  actions,
+  sandboxMode,
+  nowMins,
+  liveClock,
+  onToggleSandbox,
+  onSetClock,
+  onShiftClock,
+  onResetClock,
+  onExit,
+  onClose
+}: DevToolsModalProps) {
   const [log, setLog] = useState<{ t: string; msg: string }[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [showPayload, setShowPayload] = useState(false);
@@ -47,13 +73,82 @@ export function DevToolsModal({ actions, onExit, onClose }: DevToolsModalProps) 
           <div>
             <h2 className="card-title">🧪 Test Mode</h2>
             <p className="muted" style={{ fontSize: 12.5 }}>
-              v{APP_VERSION} · {platform}
+              v{APP_VERSION} · {platform} · {sandboxMode ? 'Sandbox data' : 'Live data'}
             </p>
           </div>
           <button type="button" className="btn btn-ghost" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
+
+        {/* Sandbox storage isolation */}
+        <section
+          className="row-between"
+          style={{
+            padding: '12px 14px',
+            borderRadius: 16,
+            background: sandboxMode ? 'var(--warning-soft)' : 'var(--surface-subtle)',
+            gap: 12
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <strong style={{ fontSize: 13.5 }}>
+              {sandboxMode ? 'Sandbox active (real data protected)' : 'Isolated Sandbox'}
+            </strong>
+            <div className="muted" style={{ fontSize: 12 }}>
+              {sandboxMode
+                ? 'Changes stay in temporary storage. Exit to restore your real baby logs.'
+                : 'Try scenarios and time travel without touching your real baby data.'}
+            </div>
+          </div>
+          <button
+            type="button"
+            className={sandboxMode ? 'btn' : 'btn btn-primary'}
+            onClick={onToggleSandbox}
+            style={{ flexShrink: 0 }}
+          >
+            {sandboxMode ? 'Exit Sandbox' : 'Enter Sandbox'}
+          </button>
+        </section>
+
+        {/* Time Travel / Fake Clock */}
+        <section className="stack-sm" style={{ padding: '12px 14px', borderRadius: 16, background: 'var(--surface-subtle)' }}>
+          <div className="row-between">
+            <div>
+              <strong style={{ fontSize: 13.5 }}>Time travel</strong>
+              <span className="muted tabular" style={{ fontSize: 12.5, marginLeft: 8 }}>
+                {formatClock(nowMins)} · {liveClock ? 'Live clock' : 'Fake clock'}
+              </span>
+            </div>
+            {!liveClock && (
+              <button type="button" className="btn-link" onClick={onResetClock}>
+                Reset to live
+              </button>
+            )}
+          </div>
+          <div className="row-wrap" style={{ gap: 6 }}>
+            {CLOCK_JUMPS.map(j => (
+              <button
+                key={j.label}
+                type="button"
+                className="soft-pill"
+                style={{ background: 'var(--surface)' }}
+                onClick={() => onSetClock(j.mins)}
+              >
+                {j.label}
+              </button>
+            ))}
+            <button type="button" className="soft-pill" style={{ background: 'var(--surface)' }} onClick={() => onShiftClock(-60)}>
+              −1h
+            </button>
+            <button type="button" className="soft-pill" style={{ background: 'var(--surface)' }} onClick={() => onShiftClock(60)}>
+              +1h
+            </button>
+            <button type="button" className="soft-pill" style={{ background: 'var(--surface)' }} onClick={() => onShiftClock(180)}>
+              +3h
+            </button>
+          </div>
+        </section>
 
         {groups.map(g => (
           <section key={g} className="stack-sm">
