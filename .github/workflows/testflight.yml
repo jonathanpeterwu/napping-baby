@@ -1,0 +1,134 @@
+name: iOS TestFlight Upload
+
+# Manually triggered: builds a signed App Store build of the iPhone/iPad app
+# (including the widget extension) and uploads it to App Store Connect / TestFlight.
+#
+# Required repo secrets (Settings → Secrets and variables → Actions):
+#   APPSTORE_KEY_ID            App Store Connect API key ID (e.g. 2X9R4HXF34)
+#   APPSTORE_ISSUER_ID         Issuer ID shown above the keys list (UUID)
+#   APPSTORE_API_PRIVATE_KEY   Full contents of the downloaded AuthKey_XXXX.p8 file
+#
+# Signing is fully automatic ("cloud-managed"): Xcode uses the API key to create
+# certificates and provisioning profiles on the fly, so no .p12 or profiles are stored.
+# The API key needs the Admin role for this.
+
+on:
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: 'Version shown to testers (e.g. 1.0.1). Leave blank to keep the project version.'
+        required: false
+        default: ''
+
+env:
+  TEAM_ID: K8T7ADH3C2
+
+jobs:
+  testflight:
+    name: Archive & Upload to TestFlight
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Check secrets
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        run: |
+          missing=0
+          for v in KEY_ID ISSUER_ID PRIVATE_KEY; do
+            if [ -z "${!v}" ]; then echo "::error::Missing secret for $v"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Install & Sync Capacitor iOS
+        env:
+          VITE_AI_PROXY_URL: ${{ secrets.VITE_AI_PROXY_URL }}
+          VITE_GEMINI_API_KEY: ${{ secrets.VITE_AI_PROXY_URL == '' && secrets.VITE_GEMINI_API_KEY || '' }}
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+
+      - name: Write App Store Connect API key
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_${KEY_ID}.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/asc/AuthKey_${KEY_ID}.p8" >> "$GITHUB_ENV"
+
+      - name: Archive (signed, Release)
+        working-directory: ios/App
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          MARKETING_VERSION_INPUT: ${{ github.event.inputs.marketing_version }}
+        run: |
+          EXTRA=""
+          if [ -n "$MARKETING_VERSION_INPUT" ]; then EXTRA="MARKETING_VERSION=$MARKETING_VERSION_INPUT"; fi
+          # Build number must increase for every upload — use the workflow run number (+100 to stay above any manual uploads).
+          BUILD_NUMBER=$(( ${{ github.run_number }} + 100 ))
+          echo "Build number: $BUILD_NUMBER"
+          xcodebuild archive \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/NurtureRhythm.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            $EXTRA
+
+      - name: Export & upload to App Store Connect
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/NurtureRhythm.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID"
+
+      - name: Summary
+        if: success()
+        run: |
+          echo "### ✅ Uploaded to App Store Connect" >> "$GITHUB_STEP_SUMMARY"
+          echo "Build $(( ${{ github.run_number }} + 100 )) will appear under TestFlight in ~5–15 minutes after Apple finishes processing." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
