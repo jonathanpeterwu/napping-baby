@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { minsToTimeInput, timeInputToMins } from '../engine/scheduleEngine';
+import { isNativeApp } from '../engine/nativeBridge';
+import { buildReportHtml, printReport, shareReport } from '../utils/visitReport';
 import type {
   AppMode,
   BabyProfile,
@@ -607,19 +609,31 @@ export function ActionModal({
 interface SummaryModalProps {
   title: string;
   content: string;
+  babyName?: string;
   onClose: () => void;
 }
 
-export function SummaryModal({ title, content, onClose }: SummaryModalProps) {
-  const [copied, setCopied] = useState(false);
+export function SummaryModal({ title, content, babyName = 'Baby', onClose }: SummaryModalProps) {
+  const [status, setStatus] = useState('');
+  const canPrint = !isNativeApp() && typeof window !== 'undefined' && typeof window.print === 'function';
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(content);
-      setCopied(true);
+      setStatus('Copied to clipboard!');
     } catch {
-      setCopied(false);
+      setStatus('');
     }
+  };
+
+  const handlePrint = () => {
+    const ok = printReport(buildReportHtml(title, babyName, content));
+    setStatus(ok ? 'Choose “Save as PDF” in the print dialog to keep a copy.' : 'Printing isn’t available here — try Share.');
+  };
+
+  const handleShare = async () => {
+    const result = await shareReport(`${title} — ${babyName}`, content);
+    setStatus(result === 'copied' ? 'Copied to clipboard — paste into a text or email.' : '');
   };
 
   return (
@@ -633,14 +647,19 @@ export function SummaryModal({ title, content, onClose }: SummaryModalProps) {
         </div>
         <pre className="summary-pre">{content}</pre>
         <div className="modal-footer">
-          <span style={{ color: 'var(--success)', fontSize: 12.5 }}>{copied ? 'Copied to clipboard!' : ''}</span>
+          <span style={{ color: 'var(--success)', fontSize: 12.5 }}>{status}</span>
           <div className="row-wrap">
-            <button type="button" className="btn" onClick={onClose}>
-              Close
+            <button type="button" className="btn" onClick={handleCopy}>
+              Copy
             </button>
-            <button type="button" className="btn btn-primary" onClick={handleCopy}>
-              Copy Summary
+            <button type="button" className="btn" onClick={handleShare}>
+              Share
             </button>
+            {canPrint && (
+              <button type="button" className="btn btn-primary" onClick={handlePrint}>
+                Print / PDF
+              </button>
+            )}
           </div>
         </div>
       </div>

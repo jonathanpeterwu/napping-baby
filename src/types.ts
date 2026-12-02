@@ -1,7 +1,9 @@
 export type AppMode = 'pregnancy' | 'postbirth';
 
 export type PregnancySubTab = 'roadmap' | 'prep' | 'tools' | 'chat';
-export type PostBirthSubTab = 'plan' | 'solids' | 'logs' | 'guides' | 'chat';
+export type PostBirthSubTab = 'plan' | 'solids' | 'logs' | 'health' | 'guides' | 'chat';
+export type BabySex = 'girl' | 'boy';
+export type UnitSystem = 'imperial' | 'metric';
 
 export type FeedingStyle = 'breast' | 'formula' | 'combo';
 export type FeedingPlan = FeedingStyle | 'undecided';
@@ -50,12 +52,21 @@ export interface BabyProfile {
   name: string;
   birthDate?: string | null;
   dueDate?: string | null;
+  sex?: BabySex | null;
   months: number;
   weeks: number;
   preemieWeeks: number;
   feedingType: FeedingStyle;
   startedSolids: boolean;
   wakeTimeMins: number;
+}
+
+export interface GrowthEntry {
+  id: string;
+  date: string; // YYYY-MM-DD (local)
+  weightKg?: number | null;
+  lengthCm?: number | null;
+  headCm?: number | null;
 }
 
 export interface LogEntry {
@@ -91,6 +102,11 @@ export interface PostBirthState {
   activeNapAccumulatedSec: number;
   activeNapPaused: boolean;
   triedFoods: Record<string, FoodLogStatus>;
+  growth?: GrowthEntry[];
+  /** immunization dose id -> YYYY-MM-DD given */
+  vaccinesGiven?: Record<string, string>;
+  /** well-visit id -> YYYY-MM-DD attended */
+  visitsDone?: Record<string, string>;
 }
 
 export interface ChatAction {
@@ -134,6 +150,7 @@ export interface AppState {
   parentName: string;
   babyPhoto: string | null;
   theme: 'light' | 'dark';
+  units?: UnitSystem;
   mode: AppMode;
   pregnancyTab: PregnancySubTab;
   postBirthTab: PostBirthSubTab;

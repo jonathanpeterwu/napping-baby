@@ -26,6 +26,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>NurtureRhythm lets you choose a photo of your baby or ultrasound keepsake to personalize your profile on this device.</string>
 	<key>UIApplicationSceneManifest</key>

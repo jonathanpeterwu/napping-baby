@@ -167,14 +167,14 @@ export function MobileBottomNav({
 
             <button
               type="button"
-              className={`mbn-item ${postBirthTab === 'guides' ? 'active' : ''}`}
-              onClick={() => onSelectPostBirthTab('guides')}
+              className={`mbn-item ${postBirthTab === 'health' || postBirthTab === 'guides' ? 'active' : ''}`}
+              onClick={() => onSelectPostBirthTab('health')}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                <path d="M3 3v18h18" />
+                <path d="M7 15c3-1 5-4 7-8s4-3 6-3" />
               </svg>
-              <span>Guides</span>
+              <span>Growth</span>
             </button>
 
             <button

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AIChatPanel } from './components/AIChatPanel';
 import { FamilySyncModal } from './components/FamilySyncModal';
 import { Header } from './components/Header';
+import { HealthPanel } from './components/HealthPanel';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { ActionModal, ProfileModal, SummaryModal } from './components/Modals';
 import { OnboardingFlow } from './components/OnboardingFlow';
@@ -22,7 +23,14 @@ import {
   subscribeFamilyStream
 } from './engine/familySync';
 import { syncNativeStatusBar, triggerHaptic } from './engine/nativeBridge';
-import { buildSampleLogs, buildVisitSummary, formatClock } from './engine/scheduleEngine';
+import { buildSampleLogs, buildVisitSummary, computePostBirthPlan, formatClock } from './engine/scheduleEngine';
+import {
+  endNapLiveActivity,
+  publishWidgetSnapshot,
+  startNapLiveActivity,
+  updateNapLiveActivity,
+  type WidgetSnapshot
+} from './engine/widgetBridge';
 import {
   computeDueDateFromWeek,
   computeLiveBabyAge,
@@ -314,6 +322,85 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVis);
     };
   }, []);
+
+  // #6: iOS Home/Lock Screen widgets — publish a compact snapshot (deduped inside the bridge)
+  const widgetSnapshot = (() => {
+    if (state.mode === 'pregnancy') {
+      const g = computeLiveGestation(state.pregnancy.dueDate, state.pregnancy.currentWeek);
+      return {
+        mode: 'pregnancy' as const,
+        babyName: state.pregnancy.babyNickname,
+        pregnancyLabel: g.shortLabel,
+        pregnancyCountdown: g.countdownLabel,
+        pregnancyProgressPct: g.progressPct
+      };
+    }
+    const pb = state.postbirth;
+    const plan = computePostBirthPlan(pb);
+    const lastFeed = [...pb.logs].reverse().find(l => l.type === 'feed');
+    return {
+      mode: 'postbirth' as const,
+      babyName: pb.baby.name,
+      nextNapMins: plan.nextSleep.startMins,
+      nextNapLabel: formatClock(plan.nextSleep.startMins),
+      lastFeedMins: lastFeed ? lastFeed.startMins : null,
+      napActiveSinceMs:
+        pb.activeNapStartMs !== null && !pb.activeNapPaused
+          ? pb.activeNapStartMs - (pb.activeNapAccumulatedSec || 0) * 1000
+          : null
+    };
+  })();
+  const widgetKey = JSON.stringify(widgetSnapshot);
+
+  useEffect(() => {
+    const snap = JSON.parse(widgetKey) as typeof widgetSnapshot;
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const toMs = (mins: number) => midnight.getTime() + mins * 60_000;
+    const payload: WidgetSnapshot =
+      snap.mode === 'pregnancy'
+        ? { ...snap, updatedAtMs: Date.now() }
+        : {
+            mode: 'postbirth',
+            babyName: snap.babyName,
+            nextNapAtMs: toMs(snap.nextNapMins),
+            nextNapLabel: snap.nextNapLabel,
+            lastFeedAtMs: snap.lastFeedMins === null ? null : toMs(snap.lastFeedMins),
+            napActiveSinceMs: snap.napActiveSinceMs,
+            updatedAtMs: Date.now()
+          };
+    void publishWidgetSnapshot(payload);
+  }, [widgetKey]);
+
+  // #6: Nap-timer Live Activity (Lock Screen + Dynamic Island)
+  const napStartMs = state.postbirth.activeNapStartMs;
+  const napAccSec = state.postbirth.activeNapAccumulatedSec || 0;
+  const napPaused = state.postbirth.activeNapPaused;
+  const napBabyName = state.postbirth.baby.name;
+  const napTargetMins = (() => {
+    const next = computePostBirthPlan(state.postbirth).nextSleep;
+    const d = next.endMins - next.startMins;
+    return d >= 20 && d <= 180 ? d : 60;
+  })();
+  const liveActivityOnRef = useRef(false);
+  useEffect(() => {
+    const active = napStartMs !== null || napAccSec > 0;
+    if (!active) {
+      if (liveActivityOnRef.current) {
+        liveActivityOnRef.current = false;
+        void endNapLiveActivity();
+      }
+      return;
+    }
+    const effectiveStart = napStartMs !== null ? napStartMs - napAccSec * 1000 : Date.now() - napAccSec * 1000;
+    const targetEndMs = effectiveStart + napTargetMins * 60_000;
+    if (!liveActivityOnRef.current) {
+      liveActivityOnRef.current = true;
+      void startNapLiveActivity({ babyName: napBabyName, startedAtMs: effectiveStart, targetEndMs });
+    } else {
+      void updateNapLiveActivity({ paused: napPaused, startedAtMs: effectiveStart, targetEndMs });
+    }
+  }, [napStartMs, napAccSec, napPaused, napBabyName, napTargetMins]);
 
   // Persist state locally
   useEffect(() => {
@@ -751,6 +838,7 @@ export default function App() {
                   ['plan', 'Today'],
                   ['solids', 'First Tastes'],
                   ['logs', 'Diary'],
+                  ['health', 'Growth'],
                   ['guides', 'Guides'],
                   ['chat', 'Ask']
                 ] as const
@@ -891,6 +979,53 @@ export default function App() {
               }
               onOpenAddTask={() => setActionOpen(true)}
               onBabyArrived={handleBabyArrived}
+            />
+          ) : state.postBirthTab === 'health' ? (
+            <HealthPanel
+              postbirth={state.postbirth}
+              units={state.units || 'imperial'}
+              onSetUnits={units => setState(s => ({ ...s, units }))}
+              onSetSex={sex =>
+                setState(s => ({ ...s, postbirth: { ...s.postbirth, baby: { ...s.postbirth.baby, sex } } }))
+              }
+              onSetBirthDate={birthDate =>
+                setState(s =>
+                  syncLiveCalendar({
+                    ...s,
+                    postbirth: { ...s.postbirth, baby: { ...s.postbirth.baby, birthDate } }
+                  })
+                )
+              }
+              onAddGrowth={entry =>
+                setState(s => ({
+                  ...s,
+                  postbirth: { ...s.postbirth, growth: [...(s.postbirth.growth || []), entry] }
+                }))
+              }
+              onDeleteGrowth={id =>
+                setState(s => ({
+                  ...s,
+                  postbirth: { ...s.postbirth, growth: (s.postbirth.growth || []).filter(g => g.id !== id) }
+                }))
+              }
+              onToggleVaccine={doseId =>
+                setState(s => {
+                  const next = { ...(s.postbirth.vaccinesGiven || {}) };
+                  if (next[doseId]) delete next[doseId];
+                  else next[doseId] = toLocalDateInput(new Date());
+                  return { ...s, postbirth: { ...s.postbirth, vaccinesGiven: next } };
+                })
+              }
+              onToggleVisit={visitId =>
+                setState(s => {
+                  const next = { ...(s.postbirth.visitsDone || {}) };
+                  if (next[visitId]) delete next[visitId];
+                  else next[visitId] = toLocalDateInput(new Date());
+                  return { ...s, postbirth: { ...s.postbirth, visitsDone: next } };
+                })
+              }
+              onOpenGuides={() => setState(s => ({ ...s, postBirthTab: 'guides' }))}
+              onOpenReport={() => setSummaryOpen(true)}
             />
           ) : (
             <PostBirthSide
@@ -1301,7 +1436,8 @@ export default function App() {
       {summaryOpen && (
         <SummaryModal
           title={state.mode === 'pregnancy' ? 'OB / Midwife Visit Summary' : 'Pediatrician / Caregiver Summary'}
-          content={buildVisitSummary(state.mode, state.pregnancy, state.postbirth)}
+          content={buildVisitSummary(state.mode, state.pregnancy, state.postbirth, state.units || 'imperial')}
+          babyName={state.mode === 'pregnancy' ? state.pregnancy.babyNickname : state.postbirth.baby.name}
           onClose={() => setSummaryOpen(false)}
         />
       )}

@@ -7,6 +7,7 @@ import type {
   FamilySyncConfig,
   FeedingPlan,
   FoodLogStatus,
+  GrowthEntry,
   LogEntry,
   TrimesterTask
 } from '../types';
@@ -67,6 +68,9 @@ export interface SyncedFamilySnapshot {
     activeNapPaused: boolean;
     triedFoods: Record<string, FoodLogStatus>;
     isSampleData: boolean;
+    growth?: GrowthEntry[];
+    vaccinesGiven?: Record<string, string>;
+    visitsDone?: Record<string, string>;
   };
   pregnancy: {
     babyNickname: string;
@@ -99,7 +103,10 @@ export function extractSnapshot(state: AppState, updatedAt = Date.now()): Synced
       activeNapAccumulatedSec: state.postbirth.activeNapAccumulatedSec,
       activeNapPaused: state.postbirth.activeNapPaused,
       triedFoods: state.postbirth.triedFoods || {},
-      isSampleData: Boolean(state.postbirth.isSampleData)
+      isSampleData: Boolean(state.postbirth.isSampleData),
+      growth: (state.postbirth.growth || []).slice(-60),
+      vaccinesGiven: state.postbirth.vaccinesGiven || {},
+      visitsDone: state.postbirth.visitsDone || {}
     },
     pregnancy: {
       babyNickname: state.pregnancy.babyNickname,
@@ -129,7 +136,10 @@ export function getSyncStateFingerprint(state: AppState): string {
       napAcc: state.postbirth.activeNapAccumulatedSec,
       napPaused: state.postbirth.activeNapPaused,
       foods: state.postbirth.triedFoods,
-      sample: Boolean(state.postbirth.isSampleData)
+      sample: Boolean(state.postbirth.isSampleData),
+      growth: (state.postbirth.growth || []).slice(-60),
+      vax: state.postbirth.vaccinesGiven || {},
+      visits: state.postbirth.visitsDone || {}
     },
     preg: {
       nick: state.pregnancy.babyNickname,
@@ -173,7 +183,10 @@ export function mergeSnapshotIntoState(prev: AppState, snap: SyncedFamilySnapsho
       activeNapAccumulatedSec: snap.postbirth.activeNapAccumulatedSec,
       activeNapPaused: snap.postbirth.activeNapPaused,
       triedFoods: snap.postbirth.triedFoods || {},
-      isSampleData: snap.postbirth.isSampleData
+      isSampleData: snap.postbirth.isSampleData,
+      growth: snap.postbirth.growth ?? prev.postbirth.growth ?? [],
+      vaccinesGiven: snap.postbirth.vaccinesGiven ?? prev.postbirth.vaccinesGiven ?? {},
+      visitsDone: snap.postbirth.visitsDone ?? prev.postbirth.visitsDone ?? {}
     },
     pregnancy: {
       ...prev.pregnancy,

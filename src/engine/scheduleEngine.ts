@@ -4,7 +4,8 @@ import {
   computeLiveGestation,
   formatFriendlyDate
 } from '../utils/gestationCalendar';
-import type { BabyProfile, LogEntry, PostBirthState, PregnancyState, ScheduleItem } from '../types';
+import type { BabyProfile, LogEntry, PostBirthState, PregnancyState, ScheduleItem, UnitSystem } from '../types';
+import { buildHealthSummaryLines } from './growthEngine';
 
 export function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -439,7 +440,8 @@ export function computePostBirthPlan(pb: PostBirthState): ComputedPostBirthPlan 
 export function buildVisitSummary(
   mode: 'pregnancy' | 'postbirth',
   pregnancy: PregnancyState,
-  postbirth: PostBirthState
+  postbirth: PostBirthState,
+  units: UnitSystem = 'imperial'
 ): string {
   if (mode === 'pregnancy') {
     const gest = computeLiveGestation(pregnancy.dueDate, pregnancy.currentWeek);
@@ -491,7 +493,11 @@ export function buildVisitSummary(
     `  - Projected Bedtime: ${formatClock(plan.bedtimePrediction.startMins)}`,
     '',
     'Logged Events:',
-    logLines || '  - None yet'
+    logLines || '  - None yet',
+    ...(() => {
+      const health = buildHealthSummaryLines(postbirth, units);
+      return health.length ? ['', ...health] : [];
+    })()
   ].join('\n');
 }
 

@@ -7,7 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0B0996F21C6474277FF8258E /* NurtureRhythmWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C6EF275EE0147A1C35DE006A /* NurtureRhythmWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		14586FCD02255EB9E09F5592 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D5CF947B8E6E80788DCBC99E /* WidgetKit.framework */; };
+		19E6D94091E8AA12B1FFFB0F /* NapActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BBAA677ED6388D3C011EE82 /* NapActivityAttributes.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		3144B5B3126BA15335101214 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D5CF947B8E6E80788DCBC99E /* WidgetKit.framework */; };
+		4594D72D78332DCA4DDDE33D /* NurtureRhythmWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A56F24BF29DFE5D583B221C7 /* NurtureRhythmWidgetsBundle.swift */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -15,11 +20,46 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		6D3AD7F89015A832CDDE38CB /* WidgetBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2E452B7A5F149101CE3EF07 /* WidgetBridgePlugin.swift */; };
+		915F3FF99D0F2425BE590A9B /* NurtureBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E39FB31DCF7BFD6A2741BCB /* NurtureBridgeViewController.swift */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		C563BE0B7B3764539ACC65F0 /* NurtureRhythmWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 115C295A1FA051531C97FDD0 /* NurtureRhythmWidget.swift */; };
+		DDDF3DB0E2B0BBFBCFAA933D /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4077BDAE723C2CDF301B9D45 /* SwiftUI.framework */; };
+		DF9C9934DEAAAD967D58EE66 /* NapActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BBAA677ED6388D3C011EE82 /* NapActivityAttributes.swift */; };
+		EFE820FD3976E9DB6DA1EA7F /* NapLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E64BE68FDB210C3D498D1F1 /* NapLiveActivityWidget.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		0571271475E35B99DA81F215 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B1911F1ABD97BBB5859535D1;
+			remoteInfo = NurtureRhythmWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		64D013C5B883DC7AEF7C8AC0 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				0B0996F21C6474277FF8258E /* NurtureRhythmWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		115C295A1FA051531C97FDD0 /* NurtureRhythmWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NurtureRhythmWidget.swift; sourceTree = "<group>"; };
+		2C7F2E99CDAFBCCC56E33449 /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		3BBAA677ED6388D3C011EE82 /* NapActivityAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NapActivityAttributes.swift; sourceTree = "<group>"; };
+		3E39FB31DCF7BFD6A2741BCB /* NurtureBridgeViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NurtureBridgeViewController.swift; sourceTree = "<group>"; };
+		4077BDAE723C2CDF301B9D45 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -28,16 +68,33 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		8E64BE68FDB210C3D498D1F1 /* NapLiveActivityWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NapLiveActivityWidget.swift; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		A56F24BF29DFE5D583B221C7 /* NurtureRhythmWidgetsBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NurtureRhythmWidgetsBundle.swift; sourceTree = "<group>"; };
+		B0FCBBFADE7EF819F69C5CE0 /* NurtureRhythmWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = NurtureRhythmWidgets.entitlements; sourceTree = "<group>"; };
+		BFFEA3E81924AF1D46FCAFA7 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C6EF275EE0147A1C35DE006A /* NurtureRhythmWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NurtureRhythmWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D5CF947B8E6E80788DCBC99E /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		F2E452B7A5F149101CE3EF07 /* WidgetBridgePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetBridgePlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		4D35F5DBF31181AEB7B86808 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3144B5B3126BA15335101214 /* WidgetKit.framework in Frameworks */,
+				DDDF3DB0E2B0BBFBCFAA933D /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3011FED79650016851F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				14586FCD02255EB9E09F5592 /* WidgetKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -50,6 +107,9 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				B1DC38E7A79ECECFD947ACC6 /* Shared */,
+				C77A99379D29A2FD88E813B0 /* NurtureRhythmWidgets */,
+				57E3820BC4C3B2C4F01B7F70 /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -57,6 +117,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				C6EF275EE0147A1C35DE006A /* NurtureRhythmWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -73,8 +134,42 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				F2E452B7A5F149101CE3EF07 /* WidgetBridgePlugin.swift */,
+				3E39FB31DCF7BFD6A2741BCB /* NurtureBridgeViewController.swift */,
+				2C7F2E99CDAFBCCC56E33449 /* App.entitlements */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		57E3820BC4C3B2C4F01B7F70 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				D5CF947B8E6E80788DCBC99E /* WidgetKit.framework */,
+				4077BDAE723C2CDF301B9D45 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		B1DC38E7A79ECECFD947ACC6 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				3BBAA677ED6388D3C011EE82 /* NapActivityAttributes.swift */,
+			);
+			name = Shared;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		C77A99379D29A2FD88E813B0 /* NurtureRhythmWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				A56F24BF29DFE5D583B221C7 /* NurtureRhythmWidgetsBundle.swift */,
+				115C295A1FA051531C97FDD0 /* NurtureRhythmWidget.swift */,
+				8E64BE68FDB210C3D498D1F1 /* NapLiveActivityWidget.swift */,
+				BFFEA3E81924AF1D46FCAFA7 /* Info.plist */,
+				B0FCBBFADE7EF819F69C5CE0 /* NurtureRhythmWidgets.entitlements */,
+			);
+			name = NurtureRhythmWidgets;
+			path = NurtureRhythmWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -87,10 +182,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				64D013C5B883DC7AEF7C8AC0 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5578466BA6B564EDB2F04B55 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -99,6 +196,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B1911F1ABD97BBB5859535D1 /* NurtureRhythmWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 37839C6F7463667F7BCFEDFE /* Build configuration list for PBXNativeTarget "NurtureRhythmWidgets" */;
+			buildPhases = (
+				7F14529E9EC33788A70F09A2 /* Sources */,
+				4D35F5DBF31181AEB7B86808 /* Frameworks */,
+				7B251F4EDCA0C888DB63280E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NurtureRhythmWidgets;
+			productName = NurtureRhythmWidgets;
+			productReference = C6EF275EE0147A1C35DE006A /* NurtureRhythmWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -112,6 +226,10 @@
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
+						ProvisioningStyle = Automatic;
+					};
+					B1911F1ABD97BBB5859535D1 = {
+						CreatedOnToolsVersion = 16.0;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -133,6 +251,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				B1911F1ABD97BBB5859535D1 /* NurtureRhythmWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -151,6 +270,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7B251F4EDCA0C888DB63280E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -160,10 +286,33 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				6D3AD7F89015A832CDDE38CB /* WidgetBridgePlugin.swift in Sources */,
+				915F3FF99D0F2425BE590A9B /* NurtureBridgeViewController.swift in Sources */,
+				DF9C9934DEAAAD967D58EE66 /* NapActivityAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7F14529E9EC33788A70F09A2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4594D72D78332DCA4DDDE33D /* NurtureRhythmWidgetsBundle.swift in Sources */,
+				C563BE0B7B3764539ACC65F0 /* NurtureRhythmWidget.swift in Sources */,
+				EFE820FD3976E9DB6DA1EA7F /* NapLiveActivityWidget.swift in Sources */,
+				19E6D94091E8AA12B1FFFB0F /* NapActivityAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5578466BA6B564EDB2F04B55 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = NurtureRhythmWidgets;
+			target = B1911F1ABD97BBB5859535D1 /* NurtureRhythmWidgets */;
+			targetProxy = 0571271475E35B99DA81F215 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -299,6 +448,7 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -321,6 +471,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -338,9 +489,77 @@
 			};
 			name = Release;
 		};
+		880029E91CAFF8345866B5CC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = NurtureRhythmWidgets/NurtureRhythmWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NurtureRhythmWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nurturerhythm.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AEFFFCC5CBBC9939DB75DCE4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = NurtureRhythmWidgets/NurtureRhythmWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NurtureRhythmWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nurturerhythm.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		37839C6F7463667F7BCFEDFE /* Build configuration list for PBXNativeTarget "NurtureRhythmWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				880029E91CAFF8345866B5CC /* Release */,
+				AEFFFCC5CBBC9939DB75DCE4 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
