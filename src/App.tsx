@@ -1406,6 +1406,20 @@ export default function App() {
                   }
                 }))
               }
+              onImportMilestones={entries =>
+                setState(s => {
+                  const existing = s.postbirth.milestones || [];
+                  const seen = new Set(existing.map(m => m.id));
+                  const merged = [...existing];
+                  for (const item of entries) {
+                    if (!seen.has(item.id)) {
+                      seen.add(item.id);
+                      merged.push(item);
+                    }
+                  }
+                  return { ...s, postbirth: { ...s.postbirth, milestones: merged } };
+                })
+              }
               onOpenGuides={() => setState(s => ({ ...s, postBirthTab: 'guides' }))}
               onOpenReport={() => setSummaryOpen(true)}
             />

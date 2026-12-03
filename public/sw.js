@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nurturerhythm-pwa-v7';
+const CACHE_NAME = 'nurturerhythm-pwa-v8';
 const PRECACHE_URLS = [
   './',
   './index.html',

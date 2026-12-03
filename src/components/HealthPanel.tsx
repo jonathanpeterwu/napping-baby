@@ -32,6 +32,7 @@ interface HealthPanelProps {
   onToggleVisit: (visitId: string) => void;
   onAddMilestone: (entry: MilestoneEntry) => void;
   onDeleteMilestone: (id: string) => void;
+  onImportMilestones: (entries: MilestoneEntry[]) => void;
   onOpenGuides: () => void;
   onOpenReport: () => void;
 }
@@ -274,19 +275,60 @@ export function HealthPanel({
   onToggleVisit,
   onAddMilestone,
   onDeleteMilestone,
+  onImportMilestones,
   onOpenGuides,
   onOpenReport
 }: HealthPanelProps) {
   const baby = postbirth.baby;
+  const [section, setSection] = useState<'growth' | 'checkups' | 'keepsakes'>('growth');
   const [metric, setMetric] = useState<GrowthMetric>('weight');
   const [adding, setAdding] = useState(false);
   const [showAllVax, setShowAllVax] = useState(false);
   const [birthInput, setBirthInput] = useState('');
   const [todayIso] = useState(() => toLocalDateInput(new Date()));
 
+  const sectionTabs = (
+    <div className="pill-tabs" role="tablist" aria-label="Health & Keepsakes sections">
+      {(
+        [
+          ['growth', 'Growth'],
+          ['checkups', 'Check-ups'],
+          ['keepsakes', `Keepsakes${(postbirth.milestones?.length || 0) > 0 ? ` (${postbirth.milestones!.length})` : ''}`]
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={section === id}
+          className={`pill-tab ${section === id ? 'active' : ''}`}
+          onClick={() => setSection(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (section === 'keepsakes') {
+    return (
+      <div className="stack-lg">
+        {sectionTabs}
+        <MilestonesCard
+          baby={baby}
+          milestones={postbirth.milestones || []}
+          onAdd={onAddMilestone}
+          onDelete={onDeleteMilestone}
+          onImport={onImportMilestones}
+        />
+      </div>
+    );
+  }
+
   if (!baby.birthDate) {
     return (
-      <div className="stack-md">
+      <div className="stack-lg">
+        {sectionTabs}
         <section className="tile tile-sleep stack-sm">
           <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.8 }}>Growth &amp; check-ups</div>
           <h2 style={{ fontSize: '1.25rem' }}>When was {baby.name} born?</h2>
@@ -308,12 +350,6 @@ export function HealthPanel({
             </button>
           </div>
         </section>
-        <MilestonesCard
-          baby={baby}
-          milestones={postbirth.milestones || []}
-          onAdd={onAddMilestone}
-          onDelete={onDeleteMilestone}
-        />
       </div>
     );
   }
@@ -329,7 +365,9 @@ export function HealthPanel({
   const nextVisit = visits.find(v => !v.done && !v.isPast);
 
   return (
-    <div className="ipad-split">
+    <div className="stack-lg">
+      {sectionTabs}
+      {section === 'growth' ? (
       <div className="stack-lg">
         {/* Hero: latest measurement */}
         <section className="tile tile-sleep stack-sm">
@@ -462,7 +500,7 @@ export function HealthPanel({
           </section>
         )}
       </div>
-
+      ) : (
       <div className="stack-lg">
         {/* Next visit & vaccines */}
         <section className="tile tile-diaper stack-sm">
@@ -544,13 +582,6 @@ export function HealthPanel({
           )}
         </section>
 
-        <MilestonesCard
-          baby={baby}
-          milestones={postbirth.milestones || []}
-          onAdd={onAddMilestone}
-          onDelete={onDeleteMilestone}
-        />
-
         <section className="tile-card card-pad stack-sm">
           <h3 className="card-title">Sources</h3>
           <div className="muted" style={{ display: 'grid', gap: 5, fontSize: 12.5 }}>
@@ -565,6 +596,7 @@ export function HealthPanel({
           </div>
         </section>
       </div>
+      )}
     </div>
   );
 }

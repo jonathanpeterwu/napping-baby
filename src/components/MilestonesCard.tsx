@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { triggerHaptic } from '../engine/nativeBridge';
 import type { BabyProfile, MilestoneEntry } from '../types';
 import { formatFriendlyDate, toLocalDateInput } from '../utils/gestationCalendar';
@@ -19,6 +19,7 @@ interface MilestonesCardProps {
   milestones: MilestoneEntry[];
   onAdd: (entry: MilestoneEntry) => void;
   onDelete: (id: string) => void;
+  onImport: (entries: MilestoneEntry[]) => void;
 }
 
 function ageAtDateLabel(birthDate: string | null | undefined, entryDate: string): string | null {
@@ -64,13 +65,15 @@ function compressPhotoFile(file: File): Promise<string> {
   });
 }
 
-export function MilestonesCard({ baby, milestones, onAdd, onDelete }: MilestonesCardProps) {
+export function MilestonesCard({ baby, milestones, onAdd, onDelete, onImport }: MilestonesCardProps) {
   const [adding, setAdding] = useState(false);
   const [tag, setTag] = useState(PRESET_TAGS[0]);
   const [date, setDate] = useState(() => toLocalDateInput(new Date()));
   const [note, setNote] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [cloudMsg, setCloudMsg] = useState('');
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const sorted = [...milestones].sort((a, b) => b.date.localeCompare(a.date));
 
@@ -104,13 +107,81 @@ export function MilestonesCard({ baby, milestones, onAdd, onDelete }: Milestones
     setAdding(false);
   };
 
+  const handleSaveToICloud = async () => {
+    if (sorted.length === 0) {
+      setCloudMsg('Add at least one keepsake before backing up to iCloud Drive.');
+      return;
+    }
+    const payload = {
+      app: 'Little Lull',
+      version: 1,
+      babyName: baby.name,
+      exportedAt: new Date().toISOString(),
+      milestones: sorted
+    };
+    const json = JSON.stringify(payload, null, 2);
+    const filename = `little-lull-keepsakes-${toLocalDateInput(new Date())}.json`;
+    const file = new File([json], filename, { type: 'application/json' });
+
+    try {
+      if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          title: `${baby.name}'s Little Lull Keepsakes`,
+          files: [file]
+        });
+        setCloudMsg('Choose "Save to Files → iCloud Drive" in the sheet to back up.');
+        return;
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+    }
+
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setCloudMsg('Downloaded keepsakes backup — save it to your iCloud Drive folder.');
+  };
+
+  const handleRestoreFromICloud = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as { milestones?: MilestoneEntry[] } | MilestoneEntry[];
+      const incoming = Array.isArray(parsed) ? parsed : parsed.milestones;
+      if (!Array.isArray(incoming)) {
+        setCloudMsg('That file does not look like a Little Lull keepsakes backup.');
+        return;
+      }
+      const valid = incoming.filter(
+        m => m && typeof m.id === 'string' && typeof m.date === 'string' && typeof m.tag === 'string'
+      );
+      if (valid.length === 0) {
+        setCloudMsg('No keepsakes found in that file.');
+        return;
+      }
+      onImport(valid);
+      void triggerHaptic('light');
+      setCloudMsg(`Restored ${valid.length} keepsake${valid.length === 1 ? '' : 's'} from iCloud Drive.`);
+    } catch {
+      setCloudMsg('Could not read that backup file.');
+    }
+  };
+
   return (
-    <section className="card stack-md">
+    <section className="tile-card card-pad stack-md">
       <div className="row-between">
         <div>
           <h3 className="card-title">Milestone Keepsakes</h3>
           <p className="muted" style={{ fontSize: 12.5 }}>
-            Private on-device memory journal for {baby.name}
+            Private memory journal for {baby.name}
           </p>
         </div>
         <button
@@ -123,8 +194,58 @@ export function MilestonesCard({ baby, milestones, onAdd, onDelete }: Milestones
         </button>
       </div>
 
+      {/* iCloud Drive Backup & Restore strip */}
+      <div
+        className="row-between"
+        style={{
+          padding: '12px 14px',
+          borderRadius: 16,
+          background: 'var(--surface-subtle)',
+          flexWrap: 'wrap',
+          gap: 10
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <strong style={{ fontSize: 13 }}>☁️ iCloud Drive Backup</strong>
+          <div className="muted" style={{ fontSize: 12 }}>
+            Save or restore {baby.name}&apos;s keepsakes &amp; photos via Apple Files / iCloud Drive
+          </div>
+        </div>
+        <div className="row-wrap" style={{ gap: 8 }}>
+          <button
+            type="button"
+            className="soft-pill"
+            style={{ background: 'var(--surface)' }}
+            onClick={() => void handleSaveToICloud()}
+          >
+            Save to iCloud
+          </button>
+          <button
+            type="button"
+            className="soft-pill"
+            style={{ background: 'var(--surface)' }}
+            onClick={() => importInputRef.current?.click()}
+          >
+            Restore
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,application/json"
+            style={{ display: 'none' }}
+            onChange={e => void handleRestoreFromICloud(e)}
+          />
+        </div>
+      </div>
+
+      {cloudMsg && (
+        <div className="muted" style={{ fontSize: 12.5, padding: '0 2px' }}>
+          {cloudMsg}
+        </div>
+      )}
+
       {adding && (
-        <form onSubmit={handleSubmit} className="stack-sm" style={{ padding: 14, borderRadius: 16, background: 'var(--surface-subtle)' }}>
+        <form onSubmit={handleSubmit} className="stack-sm" style={{ padding: 16, borderRadius: 16, background: 'var(--surface-subtle)' }}>
           <div className="row-wrap" style={{ gap: 6 }}>
             {PRESET_TAGS.map(preset => (
               <button
@@ -185,7 +306,7 @@ export function MilestonesCard({ baby, milestones, onAdd, onDelete }: Milestones
             <input
               type="text"
               className="input"
-              placeholder={`e.g. Big gummy grin right after morning nap`}
+              placeholder="e.g. Big gummy grin right after morning nap"
               value={note}
               onChange={e => setNote(e.target.value)}
             />
@@ -193,7 +314,7 @@ export function MilestonesCard({ baby, milestones, onAdd, onDelete }: Milestones
 
           <div className="row-between" style={{ marginTop: 4 }}>
             <span className="muted" style={{ fontSize: 11.5 }}>
-              {photoBusy ? 'Preparing photo…' : 'Saved locally on this device'}
+              {photoBusy ? 'Preparing photo…' : 'Saved locally · back up to iCloud anytime'}
             </span>
             <button type="submit" className="btn btn-primary" disabled={photoBusy}>
               Save memory
@@ -203,7 +324,7 @@ export function MilestonesCard({ baby, milestones, onAdd, onDelete }: Milestones
       )}
 
       {sorted.length === 0 ? (
-        <p className="muted" style={{ fontSize: 13 }}>
+        <p className="muted" style={{ fontSize: 13.5, padding: '6px 0' }}>
           Capture little firsts — smiles, rolls, first giggles — with a date, note, and optional photo.
         </p>
       ) : (
@@ -216,7 +337,7 @@ export function MilestonesCard({ baby, milestones, onAdd, onDelete }: Milestones
                   <img
                     src={entry.photo}
                     alt={entry.tag}
-                    style={{ width: 56, height: 56, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }}
+                    style={{ width: 58, height: 58, borderRadius: 14, objectFit: 'cover', flexShrink: 0 }}
                   />
                 )}
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -237,7 +358,7 @@ export function MilestonesCard({ baby, milestones, onAdd, onDelete }: Milestones
                       {age ? ` · ${age}` : ''}
                     </span>
                   </div>
-                  <div style={{ fontSize: 13.5, marginTop: 4 }}>{entry.note}</div>
+                  <div style={{ fontSize: 14, marginTop: 5 }}>{entry.note}</div>
                 </div>
                 <button
                   type="button"

@@ -130,6 +130,7 @@ export function PostBirthSide({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [activeSound, setActiveSound] = useState<SoundscapeId | null>(() => soundscapeEngine.getActive());
   const [showUpcoming, setShowUpcoming] = useState(false);
+  const [showCues, setShowCues] = useState(false);
   const [reminderStatus, setReminderStatus] = useState('');
 
   const isTimerRunning = postbirth.activeNapStartMs !== null && !postbirth.activeNapPaused;
@@ -192,7 +193,8 @@ export function PostBirthSide({
     const minsToNap = Math.round(nextSleep.startMins - postbirth.nowMins);
     const triedCount = FIRST_FOODS.filter(f => postbirth.triedFoods?.[f.id]?.tried).length;
     const activeSoundLabel = SOUND_CYCLE.find(s => s.id === activeSound)?.label;
-    const recentLogs = [...postbirth.logs].reverse().slice(0, 4);
+    const recentLogs = [...postbirth.logs].reverse().slice(0, 3);
+    const currentCueLabel = CUE_MODES.find(c => c.id === postbirth.cueMode)?.label || 'Typical day';
 
     return (
       <div className="ipad-split">
@@ -414,18 +416,38 @@ export function PostBirthSide({
           </button>
         </section>
 
-        {/* 3. COMPACT CUE STRIP (Single scrollable row) */}
-        <div className="cue-strip" aria-label="Baby mood cues">
-          {CUE_MODES.map(c => (
+        {/* 3. QUIET EXPANDABLE MOOD CUES */}
+        <div className="stack-sm">
+          <div className="row-between" style={{ padding: '0 4px' }}>
+            <span className="muted" style={{ fontSize: 12.5 }}>
+              Mood · <strong style={{ color: 'var(--ink)' }}>{currentCueLabel}</strong>
+            </span>
             <button
-              key={c.id}
               type="button"
-              className={`cue-pill ${postbirth.cueMode === c.id ? 'active' : ''}`}
-              onClick={() => onChangeCue(c.id)}
+              className="btn-link"
+              style={{ fontSize: 12.5 }}
+              onClick={() => setShowCues(v => !v)}
             >
-              {c.label}
+              {showCues ? 'Hide cues' : 'Adjust ▾'}
             </button>
-          ))}
+          </div>
+          {showCues && (
+            <div className="cue-strip" aria-label="Baby mood cues">
+              {CUE_MODES.map(c => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`cue-pill ${postbirth.cueMode === c.id ? 'active' : ''}`}
+                  onClick={() => {
+                    onChangeCue(c.id);
+                    setShowCues(false);
+                  }}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         </div>

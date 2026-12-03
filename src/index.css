@@ -162,12 +162,12 @@ textarea {
   display: flex;
   flex-direction: column;
   padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 768px) {
   .app-shell {
-    padding-bottom: 48px;
+    padding-bottom: 72px;
   }
 }
 
@@ -175,34 +175,34 @@ textarea {
   width: 100%;
   max-width: 680px;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 18px;
 }
 
 @media (min-width: 640px) {
   .app-container {
-    padding: 0 24px;
+    padding: 0 26px;
   }
 }
 
 /* iPad / Tablet Landscape Adaptive 2-Zone Nursery Layout */
 @media (min-width: 820px) {
   .app-container {
-    max-width: 1000px;
-    padding: 0 28px;
+    max-width: 1020px;
+    padding: 0 32px;
   }
 }
 
 .ipad-split {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 24px;
   align-items: start;
 }
 
 @media (min-width: 820px) {
   .ipad-split {
     grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-    gap: 22px;
+    gap: 28px;
   }
 }
 
@@ -363,7 +363,7 @@ textarea {
 .stack-lg {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 24px;
 }
 
 .stack-md {
@@ -375,12 +375,12 @@ textarea {
 .stack-sm {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .tile {
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 22px;
   border: 0;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -433,11 +433,11 @@ textarea {
 }
 
 .card-pad {
-  padding: 20px;
+  padding: 22px;
 }
 
 .card-header {
-  padding: 18px 20px 12px;
+  padding: 20px 22px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
