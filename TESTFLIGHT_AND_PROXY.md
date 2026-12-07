@@ -1,4 +1,4 @@
-# NurtureRhythm — Hidden AI Proxy & TestFlight Guide
+# Little Lull — Hidden AI Proxy & TestFlight Guide
 
 ## 1. Lock Down Your AI Key (Cloudflare Edge Proxy — 60s, Free)
 
@@ -15,11 +15,11 @@ Then save that Worker URL as `VITE_AI_PROXY_URL` in **GitHub → Settings → Se
 
 ---
 
-## 2. Ship to iPhone & iPad TestFlight (Xcode on Mac)
+## 2. Ship to iPhone & iPad TestFlight (Xcode on Mac or Cloud CI)
 
 All App Store Connect metadata requirements are pre-configured in [`ios/App/App/Info.plist`](ios/App/App/Info.plist) and [`Assets.xcassets`](ios/App/App/Assets.xcassets):
 - **1024×1024 RGB App Store Icon** (no alpha channel — passes `ITMS-90717`)
-- **2732×2732 Warm Oat-Cream Launch Screens** (`#FBF8F3`)
+- **2732×2732 Launch Screens**
 - **`ITSAppUsesNonExemptEncryption = false`** (skips manual Export Compliance holds on every TestFlight upload)
 - **`NSPhotoLibraryUsageDescription`** (passes `ITMS-90683` for baby photo picker)
 - **Universal iPhone + 2-Zone Nursery iPad Orientations**
@@ -43,8 +43,8 @@ npm run cap:ios
 ## 3. Cloud Android APK & Xcode Verification (No Mac Needed)
 
 Open **GitHub → Actions → Mobile Native Builds (iOS Xcode & Android APK)** and click **Run workflow** to download:
-- **`NurtureRhythm-Android-APK`** (`app-debug.apk`, ready to install on Android devices)
-- **`NurtureRhythm-iOS-Simulator-App`** (verified Xcode `Release` build)
+- **`LittleLull-Android-APK`** (`app-debug.apk`, ready to install on Android devices)
+- **`LittleLull-iOS-Simulator-App`** (verified Xcode `Release` build)
 
 ---
 

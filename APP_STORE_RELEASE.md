@@ -1,4 +1,4 @@
-# Shipping NurtureRhythm to the Apple App Store & Google Play
+# Shipping Little Lull to the Apple App Store & Google Play
 
 This project is pre-configured with **Capacitor** (`capacitor.config.ts`) and native bridges (`src/engine/nativeBridge.ts`) for Haptics, Status Bar theming, and Local Notifications.
 
