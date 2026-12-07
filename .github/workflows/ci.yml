@@ -1,0 +1,47 @@
+name: Continuous Verification (Lint, Tests, Build & Store Audit)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Lint, Unit Tests, Typecheck & Store Compliance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Unit tests (pediatric engines)
+        run: npm test
+
+      - name: TypeScript & Vite production build
+        run: npm run build
+
+      - name: Store compliance checks (Privacy, Support, Manifest, iOS RGB icon)
+        run: |
+          test -f public/privacy.html
+          test -f public/support.html
+          test -f public/manifest.webmanifest
+          node -e "JSON.parse(require('fs').readFileSync('public/manifest.webmanifest','utf8')); console.log('manifest ok')"
+          python3 -c "
+          from PIL import Image
+          im = Image.open('ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png')
+          assert im.size == (1024, 1024), f'Expected 1024x1024, got {im.size}'
+          assert im.mode == 'RGB', f'Expected RGB (no alpha for ITMS-90717), got {im.mode}'
+          print('iOS AppIcon 1024x1024 RGB verified')
+          "

@@ -1,4 +1,4 @@
-name: Deploy NurtureRhythm to GitHub Pages
+name: Deploy Little Lull to GitHub Pages
 
 on:
   push:

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "rolldown tests/engines.test.ts --format=esm --platform=node --file=/tmp/littlelull-engines.test.mjs && node --test /tmp/littlelull-engines.test.mjs",
     "preview": "vite preview",
     "cap:sync": "npx cap sync",
     "cap:ios": "npx cap open ios",
